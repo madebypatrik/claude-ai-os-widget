@@ -10,6 +10,31 @@ final class PanelModel {
     var isExpanded = false
     /// Close button (×) on the card.
     @ObservationIgnored var onClose: (() -> Void)?
+    /// Check button: "I'm done with this chat" – removes it from the list.
+    @ObservationIgnored var onDone: ((Session) -> Void)?
+}
+
+/// Small check button that marks a chat as done (removes it from ClaudePill until it acts again).
+struct DoneButton: View {
+    let action: () -> Void
+    var size: CGFloat = 13
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: hovering ? "checkmark.circle.fill" : "checkmark.circle")
+                .font(.system(size: size, weight: .medium))
+                .foregroundStyle(hovering ? Theme.green : Theme.gray)
+                .frame(width: size + 9, height: size + 9)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            hovering = inside
+            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
+        .help("Markera som klar – jag behöver inte svara mer")
+    }
 }
 
 /// The full Live Activity–style card (expanded widget).
@@ -45,6 +70,9 @@ struct ActivityCardView: View {
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
                 .truncationMode(.middle)
+            if sessions.count == 1 {
+                DoneButton(action: { panel.onDone?(sessions[0]) }, size: 14)
+            }
             Button { panel.onClose?() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .bold))
@@ -94,7 +122,10 @@ struct ActivityCardView: View {
         } else {
             VStack(spacing: 2) {
                 ForEach(sessions) { session in
-                    SessionRow(session: session, now: store.now) { onOpen(session) }
+                    HStack(spacing: 2) {
+                        SessionRow(session: session, now: store.now) { onOpen(session) }
+                        DoneButton(action: { panel.onDone?(session) })
+                    }
                 }
             }
         }

@@ -83,6 +83,7 @@ This builds the app, copies it to `/Applications`, turns on start at login and a
 - **Right click** for settings, hooks and quit
 - **Click a row** (or a notification) to jump straight to that chat: in the Claude app via `claude://code/continue`, or in Cursor / VS Code via the Claude Code extension link
 - **Click outside** the card to close it
+- **✓ (Markera som klar)** on a chat removes it from the list; it only comes back when you write in that chat again
 - **Öppna Claude** opens the chat that waits longest and closes the card
 - **Påminn om 5 min** hides the card for 5 minutes, **×** for 2 minutes
 

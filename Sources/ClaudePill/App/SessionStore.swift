@@ -42,6 +42,10 @@ final class SessionStore {
         publish(machine.handle(event, now: now))
     }
 
+    func markDone(_ sessionId: String) {
+        if let transition = machine.markDone(sessionId: sessionId) { publish([transition]) }
+    }
+
     func remove(_ sessionId: String) {
         if let transition = machine.remove(sessionId: sessionId) { publish([transition]) }
     }

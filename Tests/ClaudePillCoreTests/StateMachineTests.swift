@@ -235,4 +235,25 @@ final class StateMachineTests: XCTestCase {
         machine.handle(event("SessionStart"), now: t0)
         XCTAssertEqual(machine.tick(now: at(30 * 60)).count, 1)
     }
+
+    func testMarkDoneIgnoresEventsUntilUserPromptsAgain() {
+        var machine = StateMachine()
+        machine.handle(event("Stop"), now: t0)
+        XCTAssertEqual(machine.sessions["s1"]?.state, .yourTurn)
+
+        XCTAssertNotNil(machine.markDone(sessionId: "s1"))
+        XCTAssertNil(machine.sessions["s1"])
+
+        // Idle reminder and other events don't bring the chat back.
+        var idle = event("Notification")
+        idle.notificationType = "idle_prompt"
+        XCTAssertTrue(machine.handle(idle, now: at(60)).isEmpty)
+        XCTAssertTrue(machine.handle(event("Stop"), now: at(61)).isEmpty)
+        XCTAssertNil(machine.sessions["s1"])
+
+        // Writing in the chat again brings it back.
+        machine.handle(event("UserPromptSubmit"), now: at(120))
+        XCTAssertEqual(machine.sessions["s1"]?.state, .working)
+        XCTAssertFalse(machine.dismissed.contains("s1"))
+    }
 }

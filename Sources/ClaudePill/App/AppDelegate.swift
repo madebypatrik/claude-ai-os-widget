@@ -36,6 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onSnooze: { [weak self] in self?.snooze(minutes: 5) }
         )
         panelController.model.onClose = { [weak self] in self?.snooze(minutes: 2) }
+        // Check button: done with this chat. It leaves the list and comes back only if it acts again.
+        panelController.model.onDone = { [weak self] session in self?.store.markDone(session.id) }
         panelController.anchorRect = { [weak self] in self?.statusController.buttonScreenRect }
         panelController.alwaysVisible = { [weak self] in self?.settings.alwaysVisible ?? false }
         // Outside clicks and app switches never close the card. An automatically shown card

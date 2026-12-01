@@ -14,7 +14,10 @@ struct WidgetContainer: View {
             if panel.isExpanded {
                 ActivityCardView(store: store, panel: panel, port: port, onOpen: onOpen, onSnooze: onSnooze)
             } else {
-                CompactWidgetView(store: store, onOpen: onOpen, onSnooze: onSnooze, onExpand: { panel.isExpanded = true })
+                CompactWidgetView(
+                    store: store, onOpen: onOpen, onSnooze: onSnooze, onExpand: { panel.isExpanded = true },
+                    onDone: { panel.onDone?($0) }
+                )
             }
         }
         .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
@@ -35,6 +38,7 @@ struct CompactWidgetView: View {
     let onOpen: (Session?) -> Void
     let onSnooze: () -> Void
     let onExpand: () -> Void
+    var onDone: (Session) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 2) {
@@ -52,8 +56,12 @@ struct CompactWidgetView: View {
                 .padding(.vertical, 4)
             } else {
                 ForEach(store.sessions) { session in
-                    CompactRow(session: session, now: store.now) { onOpen(session) }
+                    HStack(spacing: 0) {
+                        CompactRow(session: session, now: store.now) { onOpen(session) }
+                        DoneButton(action: { onDone(session) }, size: 12)
+                    }
                         .contextMenu {
+                            Button("Markera som klar") { onDone(session) }
                             Button("Öppna Claude") { onOpen(session) }
                             Button("Påminn om 5 min", action: onSnooze)
                                 .disabled(!session.state.needsAttention)
