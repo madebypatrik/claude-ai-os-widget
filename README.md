@@ -26,7 +26,7 @@
 
 ## ⚡ What This Does
 
-- 🟠 **Lives in the menu bar** — a small pill in Claude orange with status, project and waiting time
+- 🟠 **Lives in the menu bar** — a small pill in Claude orange: a status ring and a timer, nothing more
 - 📋 **Every session at a glance** — see which projects are working and which are waiting
 - ✋ **Exact approvals** — uses Claude Code's `PermissionRequest` hook, so there is no guessing
 - 🫧 **Calm reminder** — the card shows for 10 seconds, then the pill keeps breathing softly until you answer
@@ -40,11 +40,13 @@
 | Claude Code event | Pill shows |
 |---|---|
 | `SessionStart` | Ready (the session appears in the list) |
-| `UserPromptSubmit`, `PostToolUse` | 🟢 *Arbetar* — working |
-| `PermissionRequest`, `Notification` (`permission_prompt`) | 🟠 *Väntar på godkännande* |
-| `PreToolUse` for `AskUserQuestion` / `ExitPlanMode` | 🟠 *Claude har en fråga* |
-| `Stop`, `Notification` (`idle_prompt`) | 🟢 *Din tur* — your turn |
+| `UserPromptSubmit`, `PostToolUse` | Spinning gray ring — working |
+| `PermissionRequest`, `Notification` (`permission_prompt`) | 🟠 ring — waiting for approval |
+| `PreToolUse` for `AskUserQuestion` / `ExitPlanMode` | 🟠 ring — Claude has a question |
+| `Stop`, `Notification` (`idle_prompt`) | 🟢 ring — your turn |
 | `SessionEnd` | Session removed |
+
+Next to the ring, a timer shows how long the most urgent session has been in its current state. Hover the pill for the state in words.
 
 The UI is in Swedish.
 

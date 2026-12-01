@@ -1,13 +1,13 @@
 import ClaudePillCore
 import SwiftUI
 
-/// The menu bar pill. Idle: just an icon. Otherwise a dark capsule with dot, status, project and waiting time.
+/// The menu bar pill. Idle: just an icon. Otherwise a small dark capsule: brand icon, a status ring and the time
+/// in the current state. Kept minimal on purpose so macOS never hides it behind the notch or other items.
 struct PillView: View {
     let store: SessionStore
 
     var body: some View {
         let state = store.aggregateState.displayState
-        let count = store.sessions.count
 
         Group {
             if state == .idle {
@@ -18,40 +18,24 @@ struct PillView: View {
                     .frame(width: 28, height: 20)
                     .background(Capsule().fill(Theme.cardBackground))
                     .overlay(Capsule().strokeBorder(Theme.brand.opacity(0.9), lineWidth: 1))
+                .transition(.opacity)
             } else {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Image(systemName: Theme.brandSymbol)
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(Theme.brand)
-                    StatusDot(state: state)
-                    Text(Theme.pillLabel(for: state))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white)
+                    StatusRing(state: state)
                     if let top = store.sessions.first {
-                        // Inline widget: project + waiting time right in the menu bar.
-                        Text(Self.shortName(top.projectName))
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(1)
-                        if top.state.needsAttention {
-                            Text(Theme.elapsed(since: top.stateSince, now: store.now))
-                                .font(.system(size: 12).monospacedDigit())
-                                .foregroundStyle(Theme.color(for: top.state))
-                        }
-                    }
-                    if count > 1 {
-                        Text("\(count)")
-                            .font(.system(size: 10, weight: .bold).monospacedDigit())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 5)
-                            .frame(minWidth: 16, minHeight: 14)
-                            .background(Capsule().fill(Color.white.opacity(0.18)))
+                        Text(Theme.elapsed(since: top.stateSince, now: store.now))
+                            .font(.system(size: 12).monospacedDigit())
+                            .foregroundStyle(state == .working ? Theme.secondaryText : Theme.color(for: state))
                     }
                 }
                 .padding(.leading, 8)
-                .padding(.trailing, 10)
+                .padding(.trailing, 9)
                 .frame(height: 20)
                 .background(Capsule().fill(Theme.cardBackground))
+                .transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity)) // slides out from the icon
                 .overlay {
                     if state.needsAttention {
                         AttentionPulse() // your turn / approval: calm brand-colored breathing
@@ -59,14 +43,46 @@ struct PillView: View {
                         Capsule().strokeBorder(Theme.brand.opacity(0.9), lineWidth: 1)
                     }
                 }
+                .help(Theme.pillLabel(for: state))
             }
         }
         .fixedSize()
         .animation(.spring(duration: 0.25), value: state)
     }
+}
 
-    static func shortName(_ name: String, limit: Int = 18) -> String {
-        name.count > limit ? String(name.prefix(limit - 1)) + "…" : name
+/// The pill's only status indicator. Working: spinning arc. Otherwise a ring in the state color
+/// (green = your turn, orange = waiting for approval).
+struct StatusRing: View {
+    let state: AgentState
+    var size: CGFloat = 10
+
+    var body: some View {
+        if state.displayState == .working {
+            Spinner(size: size, color: Theme.secondaryText, lineWidth: 2)
+        } else {
+            Circle()
+                .strokeBorder(Theme.color(for: state), lineWidth: 2)
+                .frame(width: size, height: size)
+        }
+    }
+}
+
+/// Small rotating arc, shown in the pill while the agent works.
+struct Spinner: View {
+    var size: CGFloat = 9
+    var color: Color = Theme.brand
+    var lineWidth: CGFloat = 1.6
+    @State private var spinning = false
+
+    var body: some View {
+        Circle()
+            .trim(from: 0.15, to: 1)
+            .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            .frame(width: size, height: size)
+            .rotationEffect(.degrees(spinning ? 360 : 0))
+            .animation(.linear(duration: 0.9).repeatForever(autoreverses: false), value: spinning)
+            .onAppear { spinning = true }
     }
 }
 
