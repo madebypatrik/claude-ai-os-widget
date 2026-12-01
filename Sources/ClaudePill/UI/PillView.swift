@@ -1,9 +1,17 @@
 import ClaudePillCore
 import SwiftUI
 
-/// The menu bar pill. Idle: just an icon. Otherwise a dark capsule with dot, status, project and waiting time.
+/// Short message that slides into the pill, e.g. "Väntar på ditt svar", then slides out again.
+@MainActor
+@Observable
+final class PillModel {
+    var announcement: String?
+}
+
+/// The menu bar pill. Idle: just a dot. Otherwise a black capsule with dot, chat name and waiting time.
 struct PillView: View {
     let store: SessionStore
+    let model: PillModel
 
     var body: some View {
         let state = store.aggregateState.displayState
@@ -11,91 +19,87 @@ struct PillView: View {
 
         Group {
             if state == .idle {
-                // Idle: brand icon on a black capsule so it stands out on any menu bar color.
-                Image(systemName: Theme.brandSymbol)
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Theme.brand)
-                    .frame(width: 28, height: 20)
-                    .background(Capsule().fill(Theme.cardBackground))
-                    .overlay(Capsule().strokeBorder(Theme.brand.opacity(0.9), lineWidth: 1))
+                // Idle: a quiet gray dot, still clickable for settings.
+                StatusDot(state: .idle)
+                    .frame(width: 24, height: 20)
+                    .background(Capsule().fill(Color.black))
             } else {
+                // Minimal: black capsule, a pulsing status dot, the chat name and the waiting time.
                 HStack(spacing: 6) {
-                    Image(systemName: Theme.brandSymbol)
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Theme.brand)
-                    StatusDot(state: state)
-                    Text(Theme.pillLabel(for: state))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white)
-                    if let top = store.sessions.first {
-                        // Inline widget: project + waiting time right in the menu bar.
-                        Text(Self.shortName(top.projectName))
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(1)
-                        if top.state.needsAttention {
-                            Text(Theme.elapsed(since: top.stateSince, now: store.now))
-                                .font(.system(size: 12).monospacedDigit())
-                                .foregroundStyle(Theme.color(for: top.state))
+                    StatusDot(state: state, pulses: true)
+                    // One slot: the announcement pushes the regular content up and out, then back.
+                    ZStack(alignment: .leading) {
+                        if let message = model.announcement {
+                            Text(message)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Theme.color(for: state))
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .transition(.push(from: .bottom))
+                        } else {
+                            regularContent(count: count)
+                                .transition(.push(from: .bottom))
                         }
                     }
-                    if count > 1 {
-                        Text("\(count)")
-                            .font(.system(size: 10, weight: .bold).monospacedDigit())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 5)
-                            .frame(minWidth: 16, minHeight: 14)
-                            .background(Capsule().fill(Color.white.opacity(0.18)))
-                    }
+                    .frame(maxWidth: .infinity)
+                    .clipped()
                 }
-                .padding(.leading, 8)
-                .padding(.trailing, 10)
-                .frame(height: 20)
-                .background(Capsule().fill(Theme.cardBackground))
-                .overlay {
-                    if state.needsAttention {
-                        AttentionPulse() // your turn / approval: calm brand-colored breathing
-                    } else {
-                        Capsule().strokeBorder(Theme.brand.opacity(0.9), lineWidth: 1)
-                    }
-                }
+                .padding(.horizontal, 10)
+                // Fixed width: switching chats or names never makes the pill jump.
+                .frame(width: Self.activeWidth, height: 20)
+                .background(Capsule().fill(Color.black))
             }
         }
         .fixedSize()
         .animation(.spring(duration: 0.25), value: state)
     }
 
-    static func shortName(_ name: String, limit: Int = 18) -> String {
-        name.count > limit ? String(name.prefix(limit - 1)) + "…" : name
+    @ViewBuilder
+    private func regularContent(count: Int) -> some View {
+        HStack(spacing: 6) {
+            if let top = store.sessions.first {
+                // Name takes the free space and truncates; time and count stay put on the right.
+                Text(top.displayName)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if top.state.needsAttention {
+                    Text(Theme.elapsed(since: top.stateSince, now: store.now))
+                        .font(.system(size: 12).monospacedDigit())
+                        .foregroundStyle(Theme.color(for: top.state))
+                }
+            }
+            if count > 1 {
+                Text("\(count)")
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(Theme.gray)
+            }
+        }
     }
-}
 
-/// Slow breathing glow in the brand color (VS Code blue / Claude orange) while you are needed.
-/// Calm on purpose: a 1.4 s fade, no hard blinking.
-struct AttentionPulse: View {
-    var body: some View {
-        Capsule()
-            .fill(Theme.brand.opacity(0.28))
-            .overlay(Capsule().strokeBorder(Theme.brand, lineWidth: 1.5))
-            .phaseAnimator([1.0, 0.3]) { content, level in
-                content.opacity(level)
-            } animation: { _ in .easeInOut(duration: 1.4) }
-            .allowsHitTesting(false)
-    }
+    static let activeWidth: CGFloat = 210
+
 }
 
 struct StatusDot: View {
     let state: AgentState
     var size: CGFloat = 8
+    /// Pulse for every active state (menu bar pill). Otherwise only while working.
+    var pulses = false
 
     var body: some View {
         let dot = Circle()
             .fill(Theme.color(for: state))
             .frame(width: size, height: size)
-        if state.displayState == .working {
-            dot.phaseAnimator([1.0, 0.3]) { content, opacity in
+        let display = state.displayState
+        if display == .working || (pulses && display != .idle) {
+            // Calm breathing: slower when the dot asks for you than while Claude works.
+            let duration = display.needsAttention ? 1.1 : 0.8
+            dot.phaseAnimator([1.0, 0.25]) { content, opacity in
                 content.opacity(opacity)
-            } animation: { _ in .easeInOut(duration: 0.8) }
+            } animation: { _ in .easeInOut(duration: duration) }
         } else {
             dot
         }

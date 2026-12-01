@@ -89,6 +89,7 @@ public struct StateMachine: Sendable {
             session.cwd = cwd
             session.projectName = Session.projectName(for: cwd)
         }
+        if let title = event.title, !title.isEmpty { session.title = title }
         session.lastEventAt = now
         let previous = session.state
 

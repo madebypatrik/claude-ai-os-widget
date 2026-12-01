@@ -34,10 +34,6 @@ struct ActivityCardView: View {
             RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                 .fill(Theme.cardBackground)
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .strokeBorder(Theme.brand.opacity(0.55), lineWidth: 1)
-        )
     }
 
     private var header: some View {
@@ -84,6 +80,14 @@ struct ActivityCardView: View {
             }
         } else if sessions.count == 1 {
             VStack(alignment: .leading, spacing: 4) {
+                if let chat = sessions[0].title {
+                    Text(chat)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help("Chatt: \(chat)")
+                }
                 title(for: sessions[0])
                 subtitle(for: sessions[0])
             }
@@ -158,10 +162,10 @@ private struct SessionRow: View {
             HStack(spacing: 10) {
                 StatusDot(state: session.state, size: 8)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(session.projectName)
+                    rowName
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                     Text(statusLine)
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.secondaryText)
@@ -179,6 +183,13 @@ private struct SessionRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+    }
+
+    /// "project · chat title": project in white, chat in gray so both are easy to scan.
+    private var rowName: Text {
+        let project = Text(session.projectName).foregroundStyle(.white)
+        guard let chat = session.title, chat != session.projectName else { return project }
+        return Text("\(project)\(Text(" · \(chat)").foregroundStyle(Theme.secondaryText))")
     }
 
     private var statusLine: String {

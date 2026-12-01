@@ -5,7 +5,7 @@ import AppKit
 /// macOS notifications + sound. Clicking a notification opens the Claude app.
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
-    var onOpen: ((String?) -> Void)?
+    var onOpen: ((_ sessionId: String?, _ cwd: String?) -> Void)?
 
     /// UNUserNotificationCenter crashes outside an .app bundle (e.g. `swift run`).
     private let center: UNUserNotificationCenter? =
@@ -41,8 +41,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         default:
             return
         }
-        content.subtitle = session.projectName
-        content.userInfo = ["cwd": session.cwd]
+        content.subtitle = session.fullName
+        content.userInfo = ["cwd": session.cwd, "sessionId": session.id]
         content.threadIdentifier = session.id
 
         let request = UNNotificationRequest(identifier: "\(session.id)-\(session.state.rawValue)", content: content, trigger: nil)
@@ -57,8 +57,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        let cwd = response.notification.request.content.userInfo["cwd"] as? String
-        await MainActor.run { onOpen?(cwd) }
+        let info = response.notification.request.content.userInfo
+        let sessionId = info["sessionId"] as? String
+        let cwd = info["cwd"] as? String
+        await MainActor.run { onOpen?(sessionId, cwd) }
     }
 
     nonisolated func userNotificationCenter(

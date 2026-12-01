@@ -17,6 +17,8 @@ public struct Session: Identifiable, Equatable, Sendable {
     public let id: String
     public var cwd: String
     public var projectName: String
+    /// The chat's title from its transcript (e.g. "Fix login bug"). Nil until known.
+    public var title: String?
     public var state: AgentState
     public var pendingTool: ToolSummary?
     /// When the current (displayed) state started. Kept from PreToolUse when escalating to
@@ -47,6 +49,15 @@ public struct Session: Identifiable, Equatable, Sendable {
         self.lastEventAt = lastEventAt
         self.approvalDeadline = approvalDeadline
         self.pendingToolCount = pendingToolCount
+    }
+
+    /// What the UI calls this session: the chat title, or the folder name when there is none.
+    public var displayName: String { title ?? projectName }
+
+    /// Project and chat together, e.g. "my-app · Fix login bug". Just the project without a title.
+    public var fullName: String {
+        guard let title, title != projectName else { return projectName }
+        return "\(projectName) · \(title)"
     }
 
     public static func projectName(for cwd: String) -> String {

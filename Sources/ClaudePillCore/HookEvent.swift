@@ -67,6 +67,10 @@ public struct HookEvent: Decodable, Sendable, Equatable {
     /// Claude Code `Notification` type: `permission_prompt`, `idle_prompt`, `elicitation_dialog`, …
     public var notificationType: String?
     public var message: String?
+    /// Path to the session's transcript (JSONL), used to look up the chat title.
+    public var transcriptPath: String?
+    /// Chat title, filled in by the app from the transcript before the event reaches the state machine.
+    public var title: String?
 
     public var kind: Kind { Kind(name: eventName) }
 
@@ -79,7 +83,9 @@ public struct HookEvent: Decodable, Sendable, Equatable {
         timestamp: Date? = nil,
         stopReason: String? = nil,
         notificationType: String? = nil,
-        message: String? = nil
+        message: String? = nil,
+        transcriptPath: String? = nil,
+        title: String? = nil
     ) {
         self.eventName = eventName
         self.sessionId = sessionId
@@ -90,6 +96,8 @@ public struct HookEvent: Decodable, Sendable, Equatable {
         self.stopReason = stopReason
         self.notificationType = notificationType
         self.message = message
+        self.transcriptPath = transcriptPath
+        self.title = title
     }
 
     public static func decode(_ data: Data) throws -> HookEvent {
@@ -137,6 +145,7 @@ public struct HookEvent: Decodable, Sendable, Equatable {
         timestamp = value("timestamp", "time").flatMap(Self.parseDate)
         notificationType = value("notification_type", "notificationType")?.stringValue
         message = value("message")?.stringValue
+        transcriptPath = value("transcript_path", "transcriptPath")?.stringValue
     }
 
     static func parseDate(_ value: JSONValue) -> Date? {

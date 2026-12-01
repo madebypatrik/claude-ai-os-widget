@@ -68,10 +68,6 @@ struct CompactWidgetView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Theme.cardBackground)
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Theme.brand.opacity(0.55), lineWidth: 1)
-        )
     }
 }
 
@@ -108,7 +104,7 @@ private struct CompactRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Öppna Claude (\(session.projectName))")
+        .help("Öppna Claude (\(session.fullName))")
     }
 
     private var title: String {
@@ -123,8 +119,8 @@ private struct CompactRow: View {
 
     private var detail: String {
         if session.state == .needsApproval, let tool = session.pendingTool {
-            return "\(session.projectName) · \(tool.isCommand ? tool.detail ?? tool.name : tool.name)"
+            return "\(session.fullName) · \(tool.isCommand ? tool.detail ?? tool.name : tool.name)"
         }
-        return session.projectName
+        return session.fullName
     }
 }

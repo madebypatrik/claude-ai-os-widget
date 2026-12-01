@@ -35,6 +35,10 @@ final class SessionStore {
     func ingest(_ event: HookEvent) {
         syncConfig()
         now = Date()
+        var event = event
+        if let path = event.transcriptPath {
+            event.title = TranscriptTitleReader.title(atPath: path)
+        }
         publish(machine.handle(event, now: now))
     }
 
@@ -51,7 +55,7 @@ final class SessionStore {
     /// JSON snapshot for `GET /state` (debugging, local only). Tool details are omitted.
     func stateJSON() -> String {
         let sessions = machine.orderedSessions.map { s -> [String: Any] in
-            ["id": s.id, "project": s.projectName, "state": "\(s.state)",
+            ["id": s.id, "project": s.projectName, "title": s.title ?? NSNull(), "state": "\(s.state)",
              "tool": s.pendingTool?.name ?? NSNull(), "since": Int(now.timeIntervalSince(s.stateSince))]
         }
         let object: [String: Any] = ["aggregate": "\(machine.aggregateState.displayState)", "sessions": sessions]

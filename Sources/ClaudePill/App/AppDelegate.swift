@@ -20,7 +20,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private var snoozes: [String: Snooze] = [:]
     /// An automatically shown card folds back after this long; the pill keeps signalling.
+    /// How long the auto-opened card stays: short for "done, your turn", longer for approvals.
     private let autoShowDuration: Duration = .seconds(10)
+    private let doneShowDuration: Duration = .seconds(3)
     private var autoHideTask: Task<Void, Never>?
 
     // MARK: - Lifecycle
@@ -38,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelController.alwaysVisible = { [weak self] in self?.settings.alwaysVisible ?? false }
         // Outside clicks and app switches never close the card. An automatically shown card
         // folds back after 10 s (the pill keeps pulsing); a card opened from the pill stays.
-        panelController.isPinned = { true }
+        panelController.isPinned = { false } // a click outside the card closes it
         observeAlwaysVisible()
         if settings.alwaysVisible {
             // Wait one run loop so the status item has a position on screen.
@@ -58,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         server.start()
 
-        notifier.onOpen = { cwd in ClaudeLauncher.open(cwd: cwd) }
+        notifier.onOpen = { sessionId, cwd in ClaudeLauncher.open(sessionId: sessionId, cwd: cwd) }
 
         // You switched to Claude: the chats are in view, so fold away a card that opened by itself.
         focusWatcher.onClaudeActivated = { [weak self] in
@@ -127,7 +129,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         autoHideTask?.cancel()
         autoHideTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            try? await Task.sleep(for: self.autoShowDuration)
+            // Only "done" sessions waiting: a quick heads-up. Anything needing approval: stay longer.
+            let needsApproval = self.store.attentionSessions.contains { $0.state == .needsApproval }
+            try? await Task.sleep(for: needsApproval ? self.autoShowDuration : self.doneShowDuration)
             guard !Task.isCancelled, self.panelController.openedAutomatically else { return }
             self.panelController.hide()
         }
@@ -158,7 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func open(_ session: Session?) {
         snooze(minutes: 5) // hides the card; back in 5 min if still waiting
-        ClaudeLauncher.open(cwd: session?.cwd)
+        ClaudeLauncher.open(sessionId: session?.id, cwd: session?.cwd)
     }
 
     // MARK: - Menu
