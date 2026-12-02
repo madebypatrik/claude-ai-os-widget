@@ -73,16 +73,6 @@ struct ActivityCardView: View {
             if sessions.count == 1 {
                 DoneButton(action: { panel.onDone?(sessions[0]) }, size: 14)
             }
-            Button { panel.onClose?() } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Theme.secondaryText)
-                    .frame(width: 20, height: 20)
-                    .background(Circle().fill(Theme.buttonBackground))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .help("Stäng (visas igen om 2 min om du fortfarande behövs)")
         }
         .font(.system(size: 13))
     }
