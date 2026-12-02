@@ -50,8 +50,12 @@ struct ActivityCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(.bottom, 8)
-            content.padding(.bottom, 14)
-            buttons
+            if showsButtons {
+                content.padding(.bottom, 14)
+                buttons
+            } else {
+                content
+            }
         }
         .padding(EdgeInsets(top: 14, leading: 18, bottom: 16, trailing: 18))
         .frame(width: Theme.cardWidth, alignment: .leading)
@@ -97,6 +101,7 @@ struct ActivityCardView: View {
                     .foregroundStyle(Theme.bodyText)
             }
         } else if sessions.count == 1 {
+            OpenableArea(action: { onOpen(sessions[0]) }) {
             VStack(alignment: .leading, spacing: 4) {
                 if let chat = sessions[0].title {
                     Text(chat)
@@ -108,6 +113,7 @@ struct ActivityCardView: View {
                 }
                 title(for: sessions[0])
                 subtitle(for: sessions[0])
+            }
             }
         } else {
             VStack(spacing: 2) {
@@ -161,14 +167,41 @@ struct ActivityCardView: View {
         return Text(tool.displayText)
     }
 
+    /// Sessions open from their own row, so the footer only holds what a row can't do:
+    /// opening Claude when nothing runs, and snoozing while someone waits.
+    private var showsButtons: Bool { sessions.isEmpty || !store.attentionSessions.isEmpty }
+
+    @ViewBuilder
     private var buttons: some View {
-        HStack(spacing: 8) {
-            Button("Öppna Claude") { onOpen(store.attentionSessions.first ?? sessions.first) }
+        if sessions.isEmpty {
+            Button("Öppna Claude") { onOpen(nil) }
                 .buttonStyle(CardButtonStyle())
+        } else {
             Button("Påminn om 5 min", action: onSnooze)
                 .buttonStyle(CardButtonStyle(foreground: Theme.secondaryText))
-                .disabled(store.attentionSessions.isEmpty)
         }
+    }
+}
+
+/// Makes a block clickable with the same hover highlight as a session row.
+private struct OpenableArea<Content: View>: View {
+    let action: () -> Void
+    @ViewBuilder let content: Content
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(hovering ? 0.06 : 0)))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, -8)
+        .onHover { hovering = $0 }
+        .help("Öppna chatten")
     }
 }
 
