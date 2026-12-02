@@ -26,10 +26,10 @@
 
 ## ⚡ What This Does
 
-- 🟠 **Lives in the menu bar** — a small pill in Claude orange: a status ring and a timer, nothing more
-- 📋 **Every session at a glance** — see which projects are working and which are waiting
+- 🟠 **Lives in the menu bar** — a small pill in Claude orange: a status ring and a timer, nothing more. Prefer names? Pick **Med chattnamn** in Settings for a fixed-width pill with the chat name that slides to "Väntar på ditt svar" while a chat waits
+- 📋 **Every session at a glance** — each row shows the project and the chat title, e.g. `my-app · Fix login bug`
 - ✋ **Exact approvals** — uses Claude Code's `PermissionRequest` hook, so there is no guessing
-- 🫧 **Calm reminder** — the card shows for 10 seconds, then the pill keeps breathing softly until you answer
+- 🫧 **Calm reminder** — the card shows for 3 seconds when a chat is done (10 for approvals), then the pill keeps breathing softly until you answer
 - 🙈 **Stays out of the way** — no card while the Claude app is already in front, only the pill
 - ⏰ **Snooze** — "Påminn om 5 min" or × hides the card; it comes back if Claude is still waiting
 - 🔒 **Local only** — no AI, no cloud, nothing leaves your Mac
@@ -83,7 +83,10 @@ This builds the app, copies it to `/Applications`, turns on start at login and a
 
 - **Left click** the pill to open or close the card
 - **Right click** for settings, hooks and quit
-- **Öppna Claude** brings the Claude app forward and closes the card
+- **Click a row** (or a notification) to jump straight to that chat: in the Claude app via `claude://code/continue`, or in Cursor / VS Code via the Claude Code extension link
+- **Click outside** the card to close it
+- **✓ (Markera som klar)** on a chat removes it from the list; it only comes back when you write in that chat again
+- **Öppna Claude** opens the chat that waits longest and closes the card
 - **Påminn om 5 min** hides the card for 5 minutes, **×** for 2 minutes
 
 ### Try it without Claude Code

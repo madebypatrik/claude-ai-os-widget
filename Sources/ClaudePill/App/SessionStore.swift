@@ -35,7 +35,16 @@ final class SessionStore {
     func ingest(_ event: HookEvent) {
         syncConfig()
         now = Date()
+        var event = event
+        // The desktop app's title first (it is the only one side sessions have, and it follows
+        // renames in the app), then the title line in the transcript (terminal, Cursor, VS Code).
+        event.title = DesktopSessions.title(forCLISession: event.sessionId)
+            ?? event.transcriptPath.flatMap(TranscriptTitleReader.title(atPath:))
         publish(machine.handle(event, now: now))
+    }
+
+    func markDone(_ sessionId: String) {
+        if let transition = machine.markDone(sessionId: sessionId) { publish([transition]) }
     }
 
     func remove(_ sessionId: String) {
@@ -51,7 +60,7 @@ final class SessionStore {
     /// JSON snapshot for `GET /state` (debugging, local only). Tool details are omitted.
     func stateJSON() -> String {
         let sessions = machine.orderedSessions.map { s -> [String: Any] in
-            ["id": s.id, "project": s.projectName, "state": "\(s.state)",
+            ["id": s.id, "project": s.projectName, "title": s.title ?? NSNull(), "state": "\(s.state)",
              "tool": s.pendingTool?.name ?? NSNull(), "since": Int(now.timeIntervalSince(s.stateSince))]
         }
         let object: [String: Any] = ["aggregate": "\(machine.aggregateState.displayState)", "sessions": sessions]

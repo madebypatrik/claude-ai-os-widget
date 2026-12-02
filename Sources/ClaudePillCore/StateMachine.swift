@@ -45,6 +45,9 @@ public struct StateTransition: Equatable, Sendable {
 public struct StateMachine: Sendable {
     public var config: StateMachineConfig
     public private(set) var sessions: [String: Session] = [:]
+    /// Sessions the user marked as done. Their events are ignored until the user writes in
+    /// the chat again (UserPromptSubmit), so idle reminders don't bring them back.
+    public private(set) var dismissed: Set<String> = []
 
     public init(config: StateMachineConfig = StateMachineConfig()) {
         self.config = config
@@ -80,7 +83,12 @@ public struct StateMachine: Sendable {
             return []
         }
         if kind == .sessionEnd {
+            dismissed.remove(event.sessionId)
             return remove(sessionId: event.sessionId).map { [$0] } ?? []
+        }
+        if dismissed.contains(event.sessionId) {
+            guard kind == .userPromptSubmit else { return [] }
+            dismissed.remove(event.sessionId) // you are back in this chat
         }
 
         var session = sessions[event.sessionId]
@@ -89,6 +97,7 @@ public struct StateMachine: Sendable {
             session.cwd = cwd
             session.projectName = Session.projectName(for: cwd)
         }
+        if let title = event.title, !title.isEmpty { session.title = title }
         session.lastEventAt = now
         let previous = session.state
 
@@ -219,6 +228,13 @@ public struct StateMachine: Sendable {
         session.approvalDeadline = nil
         sessions[session.id] = session
         return [StateTransition(sessionId: session.id, from: previous, to: .needsApproval, session: session)]
+    }
+
+    /// "Mark as done": removes the session and keeps it out until the user prompts it again.
+    @discardableResult
+    public mutating func markDone(sessionId: String) -> StateTransition? {
+        dismissed.insert(sessionId)
+        return remove(sessionId: sessionId)
     }
 
     /// Removes a session (e.g. from a context menu). Returns the transition if it existed.

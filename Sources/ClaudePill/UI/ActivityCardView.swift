@@ -10,6 +10,31 @@ final class PanelModel {
     var isExpanded = false
     /// Close button (×) on the card.
     @ObservationIgnored var onClose: (() -> Void)?
+    /// Check button: "I'm done with this chat" – removes it from the list.
+    @ObservationIgnored var onDone: ((Session) -> Void)?
+}
+
+/// Small check button that marks a chat as done (removes it from ClaudePill until it acts again).
+struct DoneButton: View {
+    let action: () -> Void
+    var size: CGFloat = 13
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: hovering ? "checkmark.circle.fill" : "checkmark.circle")
+                .font(.system(size: size, weight: .medium))
+                .foregroundStyle(hovering ? Theme.green : Theme.gray)
+                .frame(width: size + 9, height: size + 9)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            hovering = inside
+            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
+        .help("Markera som klar – jag behöver inte svara mer")
+    }
 }
 
 /// The full Live Activity–style card (expanded widget).
@@ -34,10 +59,6 @@ struct ActivityCardView: View {
             RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                 .fill(Theme.cardBackground)
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .strokeBorder(Theme.brand.opacity(0.55), lineWidth: 1)
-        )
     }
 
     private var header: some View {
@@ -49,6 +70,9 @@ struct ActivityCardView: View {
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
                 .truncationMode(.middle)
+            if sessions.count == 1 {
+                DoneButton(action: { panel.onDone?(sessions[0]) }, size: 14)
+            }
             Button { panel.onClose?() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .bold))
@@ -84,13 +108,24 @@ struct ActivityCardView: View {
             }
         } else if sessions.count == 1 {
             VStack(alignment: .leading, spacing: 4) {
+                if let chat = sessions[0].title {
+                    Text(chat)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help("Chatt: \(chat)")
+                }
                 title(for: sessions[0])
                 subtitle(for: sessions[0])
             }
         } else {
             VStack(spacing: 2) {
                 ForEach(sessions) { session in
-                    SessionRow(session: session, now: store.now) { onOpen(session) }
+                    HStack(spacing: 2) {
+                        SessionRow(session: session, now: store.now) { onOpen(session) }
+                        DoneButton(action: { panel.onDone?(session) })
+                    }
                 }
             }
         }
@@ -158,10 +193,10 @@ private struct SessionRow: View {
             HStack(spacing: 10) {
                 StatusDot(state: session.state, size: 8)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(session.projectName)
+                    rowName
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                     Text(statusLine)
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.secondaryText)
@@ -179,6 +214,13 @@ private struct SessionRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+    }
+
+    /// "project · chat title": project in white, chat in gray so both are easy to scan.
+    private var rowName: Text {
+        let project = Text(session.projectName).foregroundStyle(.white)
+        guard let chat = session.title, chat != session.projectName else { return project }
+        return Text("\(project)\(Text(" · \(chat)").foregroundStyle(Theme.secondaryText))")
     }
 
     private var statusLine: String {

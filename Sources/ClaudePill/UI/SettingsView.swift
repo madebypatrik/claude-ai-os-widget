@@ -14,6 +14,9 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Beteende") {
+                Picker("Pill i menyraden", selection: $settings.pillStyle) {
+                    ForEach(PillStyle.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
                 Toggle("Visa flytande widget under pillen hela tiden", isOn: $settings.alwaysVisible)
                 Toggle("Fäll ut kortet automatiskt", isOn: $settings.autoExpand)
                     .disabled(settings.alwaysVisible)
