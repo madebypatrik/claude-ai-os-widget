@@ -36,9 +36,10 @@ final class SessionStore {
         syncConfig()
         now = Date()
         var event = event
-        if let path = event.transcriptPath {
-            event.title = TranscriptTitleReader.title(atPath: path)
-        }
+        // The desktop app's title first (it is the only one side sessions have, and it follows
+        // renames in the app), then the title line in the transcript (terminal, Cursor, VS Code).
+        event.title = DesktopSessions.title(forCLISession: event.sessionId)
+            ?? event.transcriptPath.flatMap(TranscriptTitleReader.title(atPath:))
         publish(machine.handle(event, now: now))
     }
 

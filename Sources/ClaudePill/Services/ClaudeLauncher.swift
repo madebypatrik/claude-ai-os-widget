@@ -126,41 +126,9 @@ enum ClaudeLauncher {
     // MARK: - Session id mapping
 
     private static let home = FileManager.default.homeDirectoryForCurrentUser
-    private static var cache: [String: String] = [:]
-
-    /// Maps a Claude Code CLI session id to the desktop app's `local_…` id. Looks first at the
-    /// small per-process files in `~/.claude/sessions`, then at the app's session records.
+    /// Maps a Claude Code CLI session id to the desktop app's `local_…` id.
     static func desktopSessionId(forCLISession cliId: String) -> String? {
-        if let cached = cache[cliId] { return cached }
-        let found = fromProcessFiles(cliId) ?? fromAppRecords(cliId)
-        if let found { cache[cliId] = found }
-        return found
-    }
-
-    private static func fromProcessFiles(_ cliId: String) -> String? {
-        let dir = home.appendingPathComponent(".claude/sessions")
-        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.pathExtension == "json" {
-            guard let object = json(at: file),
-                  object["sessionId"] as? String == cliId,
-                  let host = object["hostSessionId"] as? String, host.hasPrefix("local_")
-            else { continue }
-            return host
-        }
-        return nil
-    }
-
-    private static func fromAppRecords(_ cliId: String) -> String? {
-        let root = home.appendingPathComponent("Library/Application Support/Claude/claude-code-sessions")
-        guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return nil }
-        for case let file as URL in walker
-        where file.lastPathComponent.hasPrefix("local_") && file.pathExtension == "json" {
-            guard let object = json(at: file) else { continue }
-            if object["cliSessionId"] as? String == cliId || object["lastAssistantCliSessionId"] as? String == cliId {
-                return object["sessionId"] as? String
-            }
-        }
-        return nil
+        DesktopSessions.desktopId(forCLISession: cliId)
     }
 
     private static func json(at url: URL) -> [String: Any]? {
