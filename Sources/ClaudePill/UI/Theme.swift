@@ -24,6 +24,15 @@ enum Theme {
         }
     }
 
+    static func pillLabel(for state: AgentState) -> String {
+        switch state.displayState {
+        case .needsApproval: "Väntar"
+        case .yourTurn: "Din tur"
+        case .working, .toolPending: "Arbetar"
+        case .idle: ""
+        }
+    }
+
     /// "0:42", "12:05", "1:02:33"
     static func elapsed(since date: Date, now: Date) -> String {
         let total = max(0, Int(now.timeIntervalSince(date)))

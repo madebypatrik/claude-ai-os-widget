@@ -37,6 +37,7 @@ enum PreviewRenderer {
 
         // The slide-in message, as it shows when two chats wait for you.
         let announcing = PillModel()
+        announcing.style = .named
         announcing.announcement = "2 väntar på ditt svar"
         write(PillView(store: multi, model: announcing).padding(6).background(Color(white: 0.92)), to: dir.appendingPathComponent("pill-announcement.png"))
 
@@ -44,6 +45,9 @@ enum PreviewRenderer {
         panel.isVisible = true
         for (name, s) in [("approval", approval), ("yourturn", yourTurn), ("working", working), ("multi", multi), ("idle", idle)] {
             write(PillView(store: s, model: PillModel()).padding(6).background(Color(white: 0.92)), to: dir.appendingPathComponent("pill-\(name).png"))
+            let named = PillModel()
+            named.style = .named
+            write(PillView(store: s, model: named).padding(6).background(Color(white: 0.92)), to: dir.appendingPathComponent("pill-named-\(name).png"))
             let card = ActivityCardView(store: s, panel: panel, port: 47824, onOpen: { _ in }, onSnooze: {})
                 .padding(10).background(Color(white: 0.92)).environment(\.colorScheme, .dark)
             write(card, to: dir.appendingPathComponent("card-\(name).png"))

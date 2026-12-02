@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // folds back after 10 s (the pill keeps pulsing); a card opened from the pill stays.
         panelController.isPinned = { false } // a click outside the card closes it
         observeAlwaysVisible()
+        observePillStyle()
         if settings.alwaysVisible {
             // Wait one run loop so the status item has a position on screen.
             DispatchQueue.main.async { self.panelController.show(automatically: false) }
@@ -79,6 +80,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Settings toggle: show the small widget immediately, or hide it.
+    /// Keeps the pill in the style chosen in Settings.
+    private func observePillStyle() {
+        statusController.pillModel.style = settings.pillStyle
+        withObservationTracking {
+            _ = settings.pillStyle
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observePillStyle() }
+        }
+    }
+
     private func observeAlwaysVisible() {
         withObservationTracking {
             _ = settings.alwaysVisible

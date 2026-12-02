@@ -30,7 +30,7 @@ final class StatusItemController: NSObject {
     private let clickView = PillClickView()
     private let hostingView: PassthroughHostingView<PillView>
     private let store: SessionStore
-    private let pillModel = PillModel()
+    let pillModel = PillModel()
     /// Attention state per session at the last check, to spot sessions that just started waiting.
     private var lastAttention: [String: AgentState] = [:]
     private var announcementTask: Task<Void, Never>?
@@ -73,6 +73,7 @@ final class StatusItemController: NSObject {
             _ = store.now // elapsed time in the pill can change its width
             _ = store.attentionSessions.map { "\($0.id)\($0.state)" }
             _ = pillModel.announcement
+            _ = pillModel.style
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 // Let SwiftUI update first, then size the item to the new pill.
@@ -92,7 +93,8 @@ final class StatusItemController: NSObject {
         let changed = current != lastAttention
         lastAttention = current
 
-        if waiting.isEmpty {
+        // Only the named pill has room for the message; the compact pill stays small.
+        if waiting.isEmpty || pillModel.style != .named {
             // You answered (or the chats moved on): stop and settle on the regular content.
             announcementTask?.cancel()
             announcementTask = nil

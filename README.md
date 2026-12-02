@@ -26,10 +26,10 @@
 
 ## ⚡ What This Does
 
-- ⚫ **Lives in the menu bar** — a minimal black pill with a pulsing status dot, the chat name and waiting time, at a fixed width so it never jumps
+- 🟠 **Lives in the menu bar** — a small pill in Claude orange: a status ring and a timer, nothing more. Prefer names? Pick **Med chattnamn** in Settings for a fixed-width pill with the chat name that slides to "Väntar på ditt svar" while a chat waits
 - 📋 **Every session at a glance** — each row shows the project and the chat title, e.g. `my-app · Fix login bug`
 - ✋ **Exact approvals** — uses Claude Code's `PermissionRequest` hook, so there is no guessing
-- 🫧 **Calm reminder** — the card shows for 3 seconds when a chat is done (10 for approvals), then the pill slides between the chat name and "Väntar på ditt svar" until you answer
+- 🫧 **Calm reminder** — the card shows for 3 seconds when a chat is done (10 for approvals), then the pill keeps breathing softly until you answer
 - 🙈 **Stays out of the way** — no card while the Claude app is already in front, only the pill
 - ⏰ **Snooze** — "Påminn om 5 min" or × hides the card; it comes back if Claude is still waiting
 - 🔒 **Local only** — no AI, no cloud, nothing leaves your Mac
@@ -40,11 +40,13 @@
 | Claude Code event | Pill shows |
 |---|---|
 | `SessionStart` | Ready (the session appears in the list) |
-| `UserPromptSubmit`, `PostToolUse` | 🟢 *Arbetar* — working |
-| `PermissionRequest`, `Notification` (`permission_prompt`) | 🟠 *Väntar på godkännande* |
-| `PreToolUse` for `AskUserQuestion` / `ExitPlanMode` | 🟠 *Claude har en fråga* |
-| `Stop`, `Notification` (`idle_prompt`) | 🟢 *Din tur* — your turn |
+| `UserPromptSubmit`, `PostToolUse` | Spinning gray ring — working |
+| `PermissionRequest`, `Notification` (`permission_prompt`) | 🟠 ring — waiting for approval |
+| `PreToolUse` for `AskUserQuestion` / `ExitPlanMode` | 🟠 ring — Claude has a question |
+| `Stop`, `Notification` (`idle_prompt`) | 🟢 ring — your turn |
 | `SessionEnd` | Session removed |
+
+Next to the ring, a timer shows how long the most urgent session has been in its current state. Hover the pill for the state in words.
 
 The UI is in Swedish.
 
