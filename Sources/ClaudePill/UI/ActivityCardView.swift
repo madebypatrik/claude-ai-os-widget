@@ -193,11 +193,12 @@ private struct SessionRow: View {
             HStack(spacing: 10) {
                 StatusDot(state: session.state, size: 8)
                 VStack(alignment: .leading, spacing: 1) {
-                    rowName
+                    Text(rowName)
                         .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    Text(statusLine)
+                    Text(detailLine)
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.secondaryText)
                         .lineLimit(1)
@@ -216,12 +217,13 @@ private struct SessionRow: View {
         .onHover { hovering = $0 }
     }
 
-    /// "project · chat title": project in white, chat in gray so both are easy to scan.
-    private var rowName: Text {
-        let project = Text(session.projectName).foregroundStyle(.white)
-        guard let chat = session.title, chat != session.projectName else { return project }
-        return Text("\(project)\(Text(" · \(chat)").foregroundStyle(Theme.secondaryText))")
-    }
+    /// The chat on top so you see which conversation it is; the project goes on the line below.
+    private var hasChatTitle: Bool { session.title.map { !$0.isEmpty && $0 != session.projectName } ?? false }
+
+    private var rowName: String { hasChatTitle ? session.title! : session.projectName }
+
+    /// "project · status", or only the status when the row already shows the project.
+    private var detailLine: String { hasChatTitle ? "\(session.projectName) · \(statusLine)" : statusLine }
 
     private var statusLine: String {
         switch session.state.displayState {
