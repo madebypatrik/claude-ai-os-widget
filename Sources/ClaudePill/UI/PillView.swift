@@ -55,7 +55,6 @@ struct PillView: View {
                 .foregroundStyle(Theme.brand)
                 .frame(width: 28, height: 20)
                 .background(Capsule().fill(Theme.cardBackground))
-                .overlay(Capsule().strokeBorder(Theme.brand.opacity(0.9), lineWidth: 1))
                 .transition(.opacity)
         } else {
             HStack(spacing: 5) {
@@ -74,13 +73,6 @@ struct PillView: View {
             .frame(height: 20)
             .background(Capsule().fill(Theme.cardBackground))
             .transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity)) // slides out from the icon
-            .overlay {
-                if state.needsAttention {
-                    AttentionPulse() // your turn / approval: calm brand-colored breathing
-                } else {
-                    Capsule().strokeBorder(Theme.brand.opacity(0.9), lineWidth: 1)
-                }
-            }
             .help(Theme.pillLabel(for: state))
         }
     }
@@ -181,20 +173,6 @@ struct Spinner: View {
             .rotationEffect(.degrees(spinning ? 360 : 0))
             .animation(.linear(duration: 0.9).repeatForever(autoreverses: false), value: spinning)
             .onAppear { spinning = true }
-    }
-}
-
-/// Slow breathing glow in the brand color (VS Code blue / Claude orange) while you are needed.
-/// Calm on purpose: a 1.4 s fade, no hard blinking.
-struct AttentionPulse: View {
-    var body: some View {
-        Capsule()
-            .fill(Theme.brand.opacity(0.28))
-            .overlay(Capsule().strokeBorder(Theme.brand, lineWidth: 1.5))
-            .phaseAnimator([1.0, 0.3]) { content, level in
-                content.opacity(level)
-            } animation: { _ in .easeInOut(duration: 1.4) }
-            .allowsHitTesting(false)
     }
 }
 
