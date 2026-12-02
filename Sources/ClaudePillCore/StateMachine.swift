@@ -60,13 +60,14 @@ public struct StateMachine: Sendable {
         sessions.values.map(\.state.displayState).max() ?? .idle
     }
 
-    /// Sessions sorted by urgency, then by how long they have waited.
+    /// Sessions sorted by urgency. Waiting sessions: longest wait first. Others keep a fixed
+    /// order, since their `stateSince` resets on every tool call and would make rows swap places.
     public var orderedSessions: [Session] {
         sessions.values.sorted {
             if $0.state.displayState != $1.state.displayState {
                 return $0.state.displayState > $1.state.displayState
             }
-            if $0.stateSince != $1.stateSince { return $0.stateSince < $1.stateSince }
+            if $0.state.needsAttention, $0.stateSince != $1.stateSince { return $0.stateSince < $1.stateSince }
             return $0.id < $1.id
         }
     }

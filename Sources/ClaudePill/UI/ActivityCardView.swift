@@ -214,7 +214,7 @@ private struct SessionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                StatusDot(state: session.state, size: 8)
+                StatusDot(state: session.state, size: 8, animated: false)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(rowName)
                         .font(.system(size: 13, weight: .medium))

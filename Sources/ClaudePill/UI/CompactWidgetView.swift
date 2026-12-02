@@ -88,7 +88,7 @@ private struct CompactRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                StatusDot(state: session.state, size: 7)
+                StatusDot(state: session.state, size: 7, animated: false)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
                         .font(.system(size: 12, weight: .medium))

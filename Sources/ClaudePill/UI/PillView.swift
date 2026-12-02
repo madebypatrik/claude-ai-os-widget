@@ -181,13 +181,16 @@ struct StatusDot: View {
     var size: CGFloat = 8
     /// Pulse for every active state (named pill). Otherwise only while working.
     var pulses = false
+    /// Off in lists: a repeating animation also animates the dot's position when rows move,
+    /// so it drifts out of line.
+    var animated = true
 
     var body: some View {
         let dot = Circle()
             .fill(Theme.color(for: state))
             .frame(width: size, height: size)
         let display = state.displayState
-        if display == .working || (pulses && display != .idle) {
+        if animated, display == .working || (pulses && display != .idle) {
             // Calm breathing: slower when the dot asks for you than while Claude works.
             let duration = display.needsAttention ? 1.1 : 0.8
             dot.phaseAnimator([1.0, 0.25]) { content, opacity in
