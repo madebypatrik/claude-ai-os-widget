@@ -231,6 +231,28 @@ public struct StateMachine: Sendable {
         return [StateTransition(sessionId: session.id, from: previous, to: .needsApproval, session: session)]
     }
 
+    /// What survives an app restart: the sessions and the ones marked as done.
+    public struct Snapshot: Codable, Equatable, Sendable {
+        public var sessions: [Session]
+        public var dismissed: [String]
+
+        public init(sessions: [Session], dismissed: [String]) {
+            self.sessions = sessions
+            self.dismissed = dismissed
+        }
+    }
+
+    public var snapshot: Snapshot {
+        Snapshot(sessions: sessions.values.sorted { $0.id < $1.id }, dismissed: dismissed.sorted())
+    }
+
+    /// Restores a saved snapshot, keeping only the sessions `isAlive` accepts (e.g. whose
+    /// Claude Code process still runs). Done marks follow their sessions.
+    public mutating func restore(_ snapshot: Snapshot, isAlive: (String) -> Bool) {
+        for session in snapshot.sessions where isAlive(session.id) { sessions[session.id] = session }
+        dismissed = Set(snapshot.dismissed.filter(isAlive))
+    }
+
     /// "Mark as done": removes the session and keeps it out until the user prompts it again.
     @discardableResult
     public mutating func markDone(sessionId: String) -> StateTransition? {

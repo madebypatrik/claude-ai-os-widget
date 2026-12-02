@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         store.onTransitions = { [weak self] in self?.handle($0) }
         store.onTick = { [weak self] in self?.checkSnoozes(now: $0) }
+        store.restore() // quietly: restored sessions don't notify or pop the card again
         store.start()
 
         server.onEvent = { [weak self] in self?.store.ingest($0) }

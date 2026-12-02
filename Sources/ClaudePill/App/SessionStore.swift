@@ -14,10 +14,20 @@ final class SessionStore {
     @ObservationIgnored var onTick: ((Date) -> Void)?
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var saveScheduled = false
 
     init(settings: AppSettings) {
         self.settings = settings
         machine = StateMachine(config: settings.stateMachineConfig)
+    }
+
+    /// Brings back the sessions from before the app restarted. Chats whose Claude Code process
+    /// has ended are left out; without process files, everything is kept and timers clean up.
+    func restore() {
+        guard let snapshot = SessionPersistence.load() else { return }
+        let live = ClaudeProcesses.liveSessionIds()
+        machine.restore(snapshot) { id in live?.contains(id) ?? true }
+        now = Date()
     }
 
     var sessions: [Session] { machine.orderedSessions }
@@ -41,14 +51,17 @@ final class SessionStore {
         event.title = DesktopSessions.title(forCLISession: event.sessionId)
             ?? event.transcriptPath.flatMap(TranscriptTitleReader.title(atPath:))
         publish(machine.handle(event, now: now))
+        scheduleSave()
     }
 
     func markDone(_ sessionId: String) {
         if let transition = machine.markDone(sessionId: sessionId) { publish([transition]) }
+        scheduleSave()
     }
 
     func remove(_ sessionId: String) {
         if let transition = machine.remove(sessionId: sessionId) { publish([transition]) }
+        scheduleSave()
     }
 
     /// Previews/debug: pretend `seconds` have passed (runs timers).
@@ -71,8 +84,23 @@ final class SessionStore {
     private func tick() {
         syncConfig()
         now = Date()
-        publish(machine.tick(now: now))
+        let transitions = machine.tick(now: now)
+        publish(transitions)
+        if !transitions.isEmpty { scheduleSave() }
         onTick?(now)
+    }
+
+    /// Events can come in bursts (parallel tool calls), so writes are batched.
+    private func scheduleSave() {
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.saveScheduled = false
+                SessionPersistence.save(self.machine.snapshot)
+            }
+        }
     }
 
     private func syncConfig() {

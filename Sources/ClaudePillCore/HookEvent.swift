@@ -1,7 +1,7 @@
 import Foundation
 
 /// Short description of the tool the agent wants to run.
-public struct ToolSummary: Sendable, Equatable {
+public struct ToolSummary: Sendable, Equatable, Codable {
     public var name: String
     /// The most relevant argument (command, file path, query …), single line, max ~80 chars.
     public var detail: String?

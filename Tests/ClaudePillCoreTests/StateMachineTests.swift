@@ -256,4 +256,28 @@ final class StateMachineTests: XCTestCase {
         XCTAssertEqual(machine.sessions["s1"]?.state, .working)
         XCTAssertFalse(machine.dismissed.contains("s1"))
     }
+
+    func testSnapshotSurvivesJSONAndRestoresOnlyLiveSessions() throws {
+        var machine = StateMachine()
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        machine.handle(event("UserPromptSubmit", session: "alive"), now: t0)
+        machine.handle(event("Stop", session: "alive"), now: t0.addingTimeInterval(5))
+        machine.handle(event("UserPromptSubmit", session: "gone"), now: t0)
+        machine.handle(event("UserPromptSubmit", session: "done"), now: t0)
+        machine.markDone(sessionId: "done")
+
+        let data = try JSONEncoder().encode(machine.snapshot)
+        let snapshot = try JSONDecoder().decode(StateMachine.Snapshot.self, from: data)
+        XCTAssertEqual(snapshot, machine.snapshot)
+
+        var restored = StateMachine()
+        restored.restore(snapshot) { $0 != "gone" }
+        XCTAssertEqual(restored.sessions.keys.sorted(), ["alive"])
+        XCTAssertEqual(restored.sessions["alive"]?.state, .yourTurn)
+        XCTAssertEqual(restored.sessions["alive"]?.stateSince, t0.addingTimeInterval(5))
+        XCTAssertEqual(restored.dismissed, ["done"])
+        // Still marked as done after the restart: idle reminders don't bring it back.
+        restored.handle(event("Stop", session: "done"), now: t0.addingTimeInterval(9))
+        XCTAssertNil(restored.sessions["done"])
+    }
 }

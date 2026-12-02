@@ -1,7 +1,7 @@
 import Foundation
 
 /// Per-session agent state. Raw values encode urgency, so `max()` gives the most urgent state.
-public enum AgentState: Int, Comparable, Sendable, CaseIterable {
+public enum AgentState: Int, Comparable, Sendable, CaseIterable, Codable {
     case idle, working, toolPending, yourTurn, needsApproval
 
     public static func < (lhs: AgentState, rhs: AgentState) -> Bool { lhs.rawValue < rhs.rawValue }
@@ -13,7 +13,7 @@ public enum AgentState: Int, Comparable, Sendable, CaseIterable {
     public var needsAttention: Bool { self == .needsApproval || self == .yourTurn }
 }
 
-public struct Session: Identifiable, Equatable, Sendable {
+public struct Session: Identifiable, Equatable, Sendable, Codable {
     public let id: String
     public var cwd: String
     public var projectName: String

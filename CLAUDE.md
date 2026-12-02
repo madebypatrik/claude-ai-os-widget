@@ -22,6 +22,7 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 | `~/.claude/settings.json` | `--install-hooks` | Hook entries are merged in; existing hooks are kept |
 | `~/.claude/settings.json.claudepill.bak` | `--install-hooks` | Backup taken before the first change |
 | `/Applications/ClaudePill.app` | `scripts/install.sh` | Installed app |
+| `~/Library/Application Support/ClaudePill/sessions.json` | The app | Session list, restored after a restart (only chats whose process in `~/.claude/sessions/` still runs) |
 
 ## Rules
 
