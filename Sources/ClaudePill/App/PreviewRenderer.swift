@@ -43,6 +43,10 @@ enum PreviewRenderer {
 
         let panel = PanelModel()
         panel.isVisible = true
+        panel.servers.setForPreview([
+            DevServer(port: 3000, pid: 1, processChain: [1], folder: "/Users/dev/projects/my-app"),
+            DevServer(port: 5173, pid: 2, processChain: [2], folder: "/Users/dev/projects/web-app"),
+        ])
         for (name, s) in [("approval", approval), ("yourturn", yourTurn), ("working", working), ("multi", multi), ("idle", idle)] {
             write(PillView(store: s, model: PillModel()).padding(6).background(Color(white: 0.92)), to: dir.appendingPathComponent("pill-\(name).png"))
             let named = PillModel()

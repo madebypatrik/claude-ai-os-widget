@@ -11,6 +11,13 @@ enum ClaudePillApp {
             PreviewRenderer.run(outputDirectory: dir)
             return
         }
+        if args.contains("--list-servers") {
+            // Debug: the servers the card would show right now.
+            for server in DevServerMonitor.scan() {
+                print("\(server.projectName)\tlocalhost:\(server.port)\tpids \(server.processChain)")
+            }
+            return
+        }
         if args.contains("--install-hooks") || args.contains("--uninstall-hooks") {
             let installer = HookInstaller()
             do {

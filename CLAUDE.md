@@ -13,6 +13,7 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 | Regenerate icon | `scripts/make-icon.sh` |
 | Render UI previews | `.build/debug/ClaudePill --render-previews <dir>` |
 | Send fake events | `scripts/send-test-event.sh flow` |
+| List servers the card would show | `.build/debug/ClaudePill --list-servers` |
 
 ## Files outside the repo that the app touches
 

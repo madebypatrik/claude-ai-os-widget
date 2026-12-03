@@ -8,6 +8,8 @@ final class PanelModel {
     var isVisible = false
     /// false = small always-on widget, true = full Live Activity card.
     var isExpanded = false
+    /// Local servers Claude started, shown under the chats.
+    let servers = DevServerMonitor()
     /// Close button (×) on the card.
     @ObservationIgnored var onClose: (() -> Void)?
     /// Check button: "I'm done with this chat" – removes it from the list.
@@ -50,11 +52,12 @@ struct ActivityCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(.bottom, 8)
+            content
+            if !panel.servers.servers.isEmpty {
+                ServerList(monitor: panel.servers).padding(.top, 12)
+            }
             if showsButtons {
-                content.padding(.bottom, 14)
-                buttons
-            } else {
-                content
+                buttons.padding(.top, 14)
             }
         }
         .padding(EdgeInsets(top: 14, leading: 18, bottom: 16, trailing: 18))
@@ -63,6 +66,13 @@ struct ActivityCardView: View {
             RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                 .fill(Theme.cardBackground)
         )
+        .task(id: panel.isVisible) {
+            // Scan for servers only while the card is open.
+            while panel.isVisible, !Task.isCancelled {
+                await panel.servers.refresh()
+                try? await Task.sleep(for: .seconds(4))
+            }
+        }
     }
 
     private var header: some View {
@@ -273,5 +283,90 @@ private struct CardButtonStyle: ButtonStyle {
                     .fill(Theme.buttonBackground.opacity(configuration.isPressed ? 0.7 : 1))
             )
             .contentShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// "Servrar": local servers Claude started. Click opens the page, the stop button ends it.
+private struct ServerList: View {
+    let monitor: DevServerMonitor
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Servrar")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.gray)
+                .padding(.leading, 8)
+                .padding(.bottom, 2)
+            ForEach(monitor.servers) { server in
+                HStack(spacing: 2) {
+                    ServerRow(server: server) { monitor.open(server) }
+                    IconButton(symbol: "stop.circle", hoverColor: Theme.orange, help: "Stoppa servern") {
+                        monitor.stop(server)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ServerRow: View {
+    let server: DevServer
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Circle().fill(Theme.green).frame(width: 6, height: 6).padding(.horizontal, 1)
+                Text(server.projectName)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 8)
+                Text("localhost:\(String(server.port))")
+                    .font(.system(size: 12).monospacedDigit())
+                    .foregroundStyle(Theme.secondaryText)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(hovering ? .white : Theme.gray)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(hovering ? 0.06 : 0)))
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            hovering = inside
+            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
+        .help("Öppna \(server.url.absoluteString) · \(server.folder)")
+    }
+}
+
+/// Small round icon button, like the done check.
+private struct IconButton: View {
+    let symbol: String
+    let hoverColor: Color
+    let help: String
+    let action: () -> Void
+    var size: CGFloat = 13
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: hovering ? symbol + ".fill" : symbol)
+                .font(.system(size: size, weight: .medium))
+                .foregroundStyle(hovering ? hoverColor : Theme.gray)
+                .frame(width: size + 9, height: size + 9)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            hovering = inside
+            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
+        .help(help)
     }
 }
