@@ -23,6 +23,7 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 | `~/.claude/settings.json.claudepill.bak` | `--install-hooks` | Backup taken before the first change |
 | `/Applications/ClaudePill.app` | `scripts/install.sh` | Installed app |
 | `~/.claude/projects/**/*.jsonl` | Claude Code (read only) | Chat names (`custom-title` / `ai-title` lines) |
+| `~/Library/Application Support/Claude/claude-code-sessions/*/*/local_*.json` | Claude app (read only) | Maps a CLI session id to the desktop chat id for `claude://code/continue?session=local_…` |
 
 ## Rules
 

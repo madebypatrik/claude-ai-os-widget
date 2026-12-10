@@ -42,7 +42,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             return
         }
         content.subtitle = session.fullName
-        content.userInfo = ["cwd": session.cwd]
+        content.userInfo = ["sessionId": session.id]
         content.threadIdentifier = session.id
 
         let request = UNNotificationRequest(identifier: "\(session.id)-\(session.state.rawValue)", content: content, trigger: nil)
@@ -57,8 +57,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        let cwd = response.notification.request.content.userInfo["cwd"] as? String
-        await MainActor.run { onOpen?(cwd) }
+        let sessionId = response.notification.request.content.userInfo["sessionId"] as? String
+        await MainActor.run { onOpen?(sessionId) }
     }
 
     nonisolated func userNotificationCenter(

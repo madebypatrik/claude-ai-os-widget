@@ -84,7 +84,8 @@ This builds the app, copies it to `/Applications`, turns on start at login and a
 
 - **Left click** the pill to open or close the card
 - **Right click** for settings, hooks and quit
-- **Öppna Claude** brings the Claude app forward and closes the card
+- **Öppna Claude** opens the chat that waits for you (or the Claude app) and closes the card
+- **Click a session** (or its notification) to open that exact chat in the Claude app. Sessions started in a terminal just bring Claude forward
 - **Påminn om 5 min** hides the card for 5 minutes, **×** for 2 minutes
 
 ### Try it without Claude Code
@@ -124,6 +125,7 @@ scripts/build-app.sh --dmg                           # build/ClaudePill.app + .d
 - No AI and no network beyond localhost. Nothing is sent from your Mac.
 - The server listens on `127.0.0.1` only. Requests with an `Origin` header (every browser request) are rejected with 403.
 - Any program on your Mac can post an event to the port. That only affects what the pill shows.
+- To open the right chat, the app looks up the chat's id in the Claude app's session files (`~/Library/Application Support/Claude/claude-code-sessions`). It only searches for the session id and never keeps their content.
 - To get chat names, the app reads transcripts, but only `.jsonl` files inside `~/.claude/projects`. Other paths in a payload are ignored, and only the title lines are kept.
 - The hook script never writes to stdout, so it cannot inject anything into Claude's context.
 

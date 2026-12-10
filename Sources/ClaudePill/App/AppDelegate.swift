@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         server.start()
 
-        notifier.onOpen = { cwd in ClaudeLauncher.open(cwd: cwd) }
+        notifier.onOpen = { sessionId in ClaudeLauncher.open(sessionId: sessionId) }
 
         // You switched to Claude: the chats are in view, so fold away a card that opened by itself.
         focusWatcher.onClaudeActivated = { [weak self] in
@@ -158,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func open(_ session: Session?) {
         snooze(minutes: 5) // hides the card; back in 5 min if still waiting
-        ClaudeLauncher.open(cwd: session?.cwd)
+        ClaudeLauncher.open(sessionId: session?.id)
     }
 
     // MARK: - Menu
