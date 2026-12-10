@@ -49,6 +49,8 @@
 
 Next to the ring, a timer shows how long the most urgent session has been in its current state. Hover the pill for the state in words.
 
+**Background jobs.** When Claude's turn is over but a command it started with `run_in_background` is still running, the chat's dot gets a pulsing gray ring and the row says "Bakgrundsjobb kör". A chat with a running job is never auto-removed. Only shell commands are detected (Bash and Monitor); background subagents run inside Claude's own process and do not show.
+
 The UI is in Swedish.
 
 ## 🚀 Quick Start
@@ -103,7 +105,8 @@ Claude Code ──hook──▶ ~/.claudepill/report.sh ──POST──▶ 127.
 1. The installer merges ClaudePill's hooks into `~/.claude/settings.json`. Your existing hooks are kept, and the file is backed up to `~/.claude/settings.json.claudepill.bak` first. A file that cannot be parsed is never overwritten.
 2. `report.sh` forwards each hook payload to the app on localhost and always exits 0, so it can never block Claude.
 3. A pure state machine turns events into states per session.
-4. The chat name is read from the session's transcript (`transcript_path` in the hook payload). Only `custom-title` and `ai-title` lines are parsed, and after the first read only new lines are read.
+4. `report.sh` also sends the pid of the `claude` process that ran the hook (`X-Claude-Pid` header). Every 5 seconds the app lists that process's child processes, but only while Claude is not working. A shell that loaded a Claude Code shell snapshot (`~/.claude/shell-snapshots/`) means a background job is still running.
+5. The chat name is read from the session's transcript (`transcript_path` in the hook payload). Only `custom-title` and `ai-title` lines are parsed, and after the first read only new lines are read.
 
 ### Development
 ```bash
@@ -115,10 +118,10 @@ scripts/build-app.sh --dmg                           # build/ClaudePill.app + .d
 
 | Folder | Contents |
 |---|---|
-| `Sources/ClaudePillCore` | Pure logic: `HookEvent`, `Session`, `StateMachine`, `HTTPRequestParser`, `TranscriptTitle` |
+| `Sources/ClaudePillCore` | Pure logic: `HookEvent`, `Session`, `StateMachine`, `HTTPRequestParser`, `TranscriptTitle`, `BackgroundJobDetector` |
 | `Sources/ClaudePill/App` | `@main`, `AppDelegate`, `SessionStore`, `AppSettings` |
 | `Sources/ClaudePill/UI` | Pill, card, panel, status item, onboarding, settings |
-| `Sources/ClaudePill/Services` | `EventServer`, `FocusWatcher`, `Notifier`, `HookInstaller`, `ClaudeLauncher` |
+| `Sources/ClaudePill/Services` | `EventServer`, `FocusWatcher`, `Notifier`, `HookInstaller`, `ClaudeLauncher`, `ProcessInspector` |
 
 ## 🔒 Security and Privacy
 
@@ -127,6 +130,7 @@ scripts/build-app.sh --dmg                           # build/ClaudePill.app + .d
 - Any program on your Mac can post an event to the port. That only affects what the pill shows.
 - To open the right chat, the app looks up the chat's id in the Claude app's session files (`~/Library/Application Support/Claude/claude-code-sessions`). It only searches for the session id and never keeps their content.
 - To get chat names, the app reads transcripts, but only `.jsonl` files inside `~/.claude/projects`. Other paths in a payload are ignored, and only the title lines are kept.
+- To spot background jobs, the app reads the argument lists of the `claude` process's direct child processes (your own processes only). It only checks for the shell-snapshot path and never keeps or shows the command.
 - The hook script never writes to stdout, so it cannot inject anything into Claude's context.
 
 ### Uninstall

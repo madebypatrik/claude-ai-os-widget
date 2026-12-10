@@ -29,7 +29,8 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 
 - Run `swift test` before every commit. All tests must pass.
 - The hook installer must never overwrite a `settings.json` it cannot parse, and must only touch hook groups whose command contains `/.claudepill/report.sh`. When testing the installer, point it at a copy with `CLAUDEPILL_HOME`.
-- `report.sh` must never write to stdout and must always exit 0. Hook output is injected into Claude's context.
+- `report.sh` must never write to stdout and must always exit 0. Hook output is injected into Claude's context. Its pid lookup (`X-Claude-Pid`) runs inside a block that sends all output to `/dev/null`. The app rewrites an outdated `report.sh` on launch through `HookInstaller.refreshScriptIfOutdated()`, which never touches `settings.json`.
+- Background jobs are found only through `ProcessInspector`: direct children of a verified `claude` pid, checked for the shell-snapshot path. Never keep or show their commands.
 - The event server must stay bound to `127.0.0.1` and keep rejecting requests that carry an `Origin` header.
 - Transcripts are read only through `TranscriptTitle.allowedPath` (`.jsonl` under `~/.claude/projects`). Never keep or show anything from them but the title.
 - Keep `ClaudePillCore` free of AppKit and SwiftUI so the state machine stays unit-testable. Time is always passed in.

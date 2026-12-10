@@ -69,6 +69,9 @@ public struct HookEvent: Decodable, Sendable, Equatable {
     public var message: String?
     /// Path to the session's transcript (JSONL). Claude Code sends it with every hook event.
     public var transcriptPath: String?
+    /// Pid of the `claude` process that ran the hook. Set by the event server from the
+    /// `X-Claude-Pid` header that `report.sh` sends; nil when unknown.
+    public var claudePid: Int32?
 
     public var kind: Kind { Kind(name: eventName) }
 
@@ -82,7 +85,8 @@ public struct HookEvent: Decodable, Sendable, Equatable {
         stopReason: String? = nil,
         notificationType: String? = nil,
         message: String? = nil,
-        transcriptPath: String? = nil
+        transcriptPath: String? = nil,
+        claudePid: Int32? = nil
     ) {
         self.eventName = eventName
         self.sessionId = sessionId
@@ -94,6 +98,13 @@ public struct HookEvent: Decodable, Sendable, Equatable {
         self.notificationType = notificationType
         self.message = message
         self.transcriptPath = transcriptPath
+        self.claudePid = claudePid
+    }
+
+    /// Parses the `X-Claude-Pid` header. Only values above 1 count (0 = unknown, 1 = launchd).
+    public static func parsePid(_ value: String?) -> Int32? {
+        guard let value, let pid = Int32(value.trimmingCharacters(in: .whitespaces)), pid > 1 else { return nil }
+        return pid
     }
 
     public static func decode(_ data: Data) throws -> HookEvent {

@@ -56,8 +56,20 @@ struct HookInstaller {
         """
         #!/bin/bash
         # \(Self.marker): skickar Claude Code hook-payload till ClaudePill. Får ALDRIG skriva till stdout.
+        # Walks up to the `claude` process so the app can see its background shells.
+        {
+          pid=$PPID; name=
+          for _ in 1 2 3 4 5 6; do
+            [ "${pid:-0}" -gt 1 ] || break
+            name=$(ps -o comm= -p "$pid")
+            [ "${name##*/}" = claude ] && break
+            pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+          done
+          [ "${name##*/}" = claude ] || pid=0
+        } >/dev/null 2>&1
         curl -s -m 1 -X POST \\
           -H "Content-Type: application/json" \\
+          -H "X-Claude-Pid: ${pid:-0}" \\
           --data-binary @- \\
           http://127.0.0.1:\(port)/event >/dev/null 2>&1
         exit 0
@@ -87,6 +99,19 @@ struct HookInstaller {
         }
         settings["hooks"] = hooks
         try writeSettings(settings)
+    }
+
+    /// Rewrites an outdated `report.sh` (older app version) with the current template.
+    /// Touches only the script, never `settings.json`. Returns true if it was rewritten.
+    @discardableResult
+    func refreshScriptIfOutdated() -> Bool {
+        guard isInstalled, let port = installedPort.flatMap(UInt16.init(exactly:)),
+              let current = try? String(contentsOf: scriptURL, encoding: .utf8)
+        else { return false }
+        let wanted = scriptContents(port: port)
+        guard current != wanted else { return false }
+        return (try? wanted.write(to: scriptURL, atomically: true, encoding: .utf8)) != nil
+            && (try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)) != nil
     }
 
     func uninstall() throws {

@@ -115,6 +115,8 @@ struct ActivityCardView: View {
         let detail: Text
         if session.state == .needsApproval || session.state == .toolPending, let tool = session.pendingTool {
             detail = toolText(tool)
+        } else if session.showsBackgroundJob {
+            detail = Text(Theme.backgroundJobLabel)
         } else if session.state == .yourTurn {
             detail = Text("Väntat")
         } else if session.state == .idle {
@@ -158,7 +160,7 @@ private struct SessionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                StatusDot(state: session.state, size: 8)
+                StatusDot(state: session.state, size: 8, backgroundJob: session.showsBackgroundJob)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(session.displayName)
                         .font(.system(size: 13, weight: .medium))
@@ -189,12 +191,13 @@ private struct SessionRow: View {
     }
 
     private var status: String {
-        switch session.state.displayState {
+        let base = switch session.state.displayState {
         case .needsApproval: session.pendingTool?.plainText ?? "Väntar på godkännande"
         case .yourTurn: "Din tur"
         case .idle: "Redo"
         default: "Arbetar"
         }
+        return session.showsBackgroundJob ? "\(base) · \(Theme.backgroundJobLabel)" : base
     }
 }
 

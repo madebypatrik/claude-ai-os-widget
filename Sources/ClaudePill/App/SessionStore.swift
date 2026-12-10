@@ -15,6 +15,9 @@ final class SessionStore {
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private let titleReader = TranscriptTitleReader()
+    @ObservationIgnored private var ticks = 0
+    /// Seconds between background-job checks.
+    static let backgroundJobInterval = 5
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -55,6 +58,11 @@ final class SessionStore {
         }
     }
 
+    /// Previews: marks a session as having a background job.
+    func debugSetBackgroundJob(_ running: Bool, for sessionId: String) {
+        machine.setBackgroundJob(running, for: sessionId, now: now)
+    }
+
     /// Previews: sets a chat name directly.
     func debugSetTitle(_ title: String, for sessionId: String) {
         machine.setTitle(title, for: sessionId)
@@ -74,7 +82,8 @@ final class SessionStore {
     func stateJSON() -> String {
         let sessions = machine.orderedSessions.map { s -> [String: Any] in
             ["id": s.id, "project": s.projectName, "title": s.title ?? NSNull(), "state": "\(s.state)",
-             "tool": s.pendingTool?.name ?? NSNull(), "since": Int(now.timeIntervalSince(s.stateSince))]
+             "tool": s.pendingTool?.name ?? NSNull(), "backgroundJob": s.hasBackgroundJob,
+             "pidKnown": s.claudePid != nil, "since": Int(now.timeIntervalSince(s.stateSince))]
         }
         let object: [String: Any] = ["aggregate": "\(machine.aggregateState.displayState)", "sessions": sessions]
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
@@ -85,7 +94,25 @@ final class SessionStore {
         syncConfig()
         now = Date()
         publish(machine.tick(now: now))
+        ticks += 1
+        if ticks % Self.backgroundJobInterval == 0 { refreshBackgroundJobs() }
         onTick?(now)
+    }
+
+    /// Looks at each session's `claude` process for shells that outlive Claude's turn.
+    private func refreshBackgroundJobs() {
+        for (id, pid) in machine.sessionPids {
+            guard let state = machine.sessions[id]?.state else { continue }
+            guard state == .yourTurn || state == .idle else {
+                // While Claude works, its foreground commands look the same: don't guess.
+                machine.setBackgroundJob(false, for: id, now: now)
+                continue
+            }
+            switch ProcessInspector.inspect(claudePid: pid) {
+            case .gone: machine.clearPid(for: id)
+            case .running(let job): machine.setBackgroundJob(job, for: id, now: now)
+            }
+        }
     }
 
     private func syncConfig() {

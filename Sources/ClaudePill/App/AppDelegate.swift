@@ -57,6 +57,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if case .failed(let reason) = status { NSLog("ClaudePill: server failed: \(reason)") }
         }
         server.start()
+        // An older report.sh does not send the claude pid; update it in place (settings untouched).
+        HookInstaller().refreshScriptIfOutdated()
 
         notifier.onOpen = { sessionId in ClaudeLauncher.open(sessionId: sessionId) }
 

@@ -24,6 +24,11 @@ enum Theme {
         }
     }
 
+    /// Shown next to a chat whose background job still runs after Claude's turn.
+    static let backgroundJobLabel = "Bakgrundsjobb kör"
+    /// Short form for the narrow compact widget.
+    static let backgroundJobShort = "jobb kör"
+
     static func pillLabel(for state: AgentState) -> String {
         switch state.displayState {
         case .needsApproval: "Väntar"
