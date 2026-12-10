@@ -33,6 +33,9 @@ enum PreviewRenderer {
                               ("PermissionRequest", "my-app", "Bash", "npm run build"),
                            ("Stop", "web-app", nil, nil),
                            ("UserPromptSubmit", "api-server", nil, nil)])
+        multi.debugSetTitle("Fixa inloggningsbuggen", for: "my-app")
+        multi.debugSetTitle("Ny startsida", for: "web-app")
+        approval.debugSetTitle("Fixa inloggningsbuggen", for: "my-app")
         let idle = SessionStore(settings: settings)
 
         let panel = PanelModel()

@@ -89,6 +89,7 @@ public struct StateMachine: Sendable {
             session.cwd = cwd
             session.projectName = Session.projectName(for: cwd)
         }
+        if let path = event.transcriptPath, !path.isEmpty { session.transcriptPath = path }
         session.lastEventAt = now
         let previous = session.state
 
@@ -226,6 +227,15 @@ public struct StateMachine: Sendable {
     public mutating func remove(sessionId: String) -> StateTransition? {
         guard let session = sessions.removeValue(forKey: sessionId) else { return nil }
         return StateTransition(sessionId: sessionId, from: session.state, to: .idle, session: nil)
+    }
+
+    /// Sets the chat name read from the transcript. Returns true if it changed.
+    @discardableResult
+    public mutating func setTitle(_ title: String?, for sessionId: String) -> Bool {
+        guard var session = sessions[sessionId], session.title != title else { return false }
+        session.title = title
+        sessions[sessionId] = session
+        return true
     }
 
     // MARK: - Helpers

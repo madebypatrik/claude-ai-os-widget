@@ -14,6 +14,7 @@ final class SessionStore {
     @ObservationIgnored var onTick: ((Date) -> Void)?
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private let titleReader = TranscriptTitleReader()
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -35,7 +36,28 @@ final class SessionStore {
     func ingest(_ event: HookEvent) {
         syncConfig()
         now = Date()
-        publish(machine.handle(event, now: now))
+        let transitions = machine.handle(event, now: now)
+        publish(transitions)
+        for transition in transitions where transition.session == nil {
+            if let path = event.transcriptPath { Task { await titleReader.forget(transcriptPath: path) } }
+        }
+        refreshTitle(sessionId: event.sessionId)
+    }
+
+    /// Reads the chat name in the background; titles change when a chat is renamed.
+    private func refreshTitle(sessionId: String) {
+        guard let path = machine.sessions[sessionId]?.transcriptPath else { return }
+        let reader = titleReader
+        Task { [weak self] in
+            let title = await reader.title(transcriptPath: path)
+            guard let self, let title else { return }
+            self.machine.setTitle(title, for: sessionId)
+        }
+    }
+
+    /// Previews: sets a chat name directly.
+    func debugSetTitle(_ title: String, for sessionId: String) {
+        machine.setTitle(title, for: sessionId)
     }
 
     func remove(_ sessionId: String) {
@@ -51,7 +73,7 @@ final class SessionStore {
     /// JSON snapshot for `GET /state` (debugging, local only). Tool details are omitted.
     func stateJSON() -> String {
         let sessions = machine.orderedSessions.map { s -> [String: Any] in
-            ["id": s.id, "project": s.projectName, "state": "\(s.state)",
+            ["id": s.id, "project": s.projectName, "title": s.title ?? NSNull(), "state": "\(s.state)",
              "tool": s.pendingTool?.name ?? NSNull(), "since": Int(now.timeIntervalSince(s.stateSince))]
         }
         let object: [String: Any] = ["aggregate": "\(machine.aggregateState.displayState)", "sessions": sessions]

@@ -28,6 +28,7 @@
 
 - 🟠 **Lives in the menu bar** — a small pill in Claude orange: a status ring and a timer, nothing more
 - 📋 **Every session at a glance** — see which projects are working and which are waiting
+- 🏷️ **Chat names** — each session shows its chat name (the one you see in Claude) with the project folder below
 - ✋ **Exact approvals** — uses Claude Code's `PermissionRequest` hook, so there is no guessing
 - 🫧 **Calm reminder** — the card shows for 10 seconds, then the pill keeps breathing softly until you answer
 - 🙈 **Stays out of the way** — no card while the Claude app is already in front, only the pill
@@ -101,6 +102,7 @@ Claude Code ──hook──▶ ~/.claudepill/report.sh ──POST──▶ 127.
 1. The installer merges ClaudePill's hooks into `~/.claude/settings.json`. Your existing hooks are kept, and the file is backed up to `~/.claude/settings.json.claudepill.bak` first. A file that cannot be parsed is never overwritten.
 2. `report.sh` forwards each hook payload to the app on localhost and always exits 0, so it can never block Claude.
 3. A pure state machine turns events into states per session.
+4. The chat name is read from the session's transcript (`transcript_path` in the hook payload). Only `custom-title` and `ai-title` lines are parsed, and after the first read only new lines are read.
 
 ### Development
 ```bash
@@ -112,7 +114,7 @@ scripts/build-app.sh --dmg                           # build/ClaudePill.app + .d
 
 | Folder | Contents |
 |---|---|
-| `Sources/ClaudePillCore` | Pure logic: `HookEvent`, `Session`, `StateMachine`, `HTTPRequestParser` |
+| `Sources/ClaudePillCore` | Pure logic: `HookEvent`, `Session`, `StateMachine`, `HTTPRequestParser`, `TranscriptTitle` |
 | `Sources/ClaudePill/App` | `@main`, `AppDelegate`, `SessionStore`, `AppSettings` |
 | `Sources/ClaudePill/UI` | Pill, card, panel, status item, onboarding, settings |
 | `Sources/ClaudePill/Services` | `EventServer`, `FocusWatcher`, `Notifier`, `HookInstaller`, `ClaudeLauncher` |
@@ -122,6 +124,7 @@ scripts/build-app.sh --dmg                           # build/ClaudePill.app + .d
 - No AI and no network beyond localhost. Nothing is sent from your Mac.
 - The server listens on `127.0.0.1` only. Requests with an `Origin` header (every browser request) are rejected with 403.
 - Any program on your Mac can post an event to the port. That only affects what the pill shows.
+- To get chat names, the app reads transcripts, but only `.jsonl` files inside `~/.claude/projects`. Other paths in a payload are ignored, and only the title lines are kept.
 - The hook script never writes to stdout, so it cannot inject anything into Claude's context.
 
 ### Uninstall

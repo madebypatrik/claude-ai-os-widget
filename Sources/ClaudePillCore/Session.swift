@@ -17,6 +17,10 @@ public struct Session: Identifiable, Equatable, Sendable {
     public let id: String
     public var cwd: String
     public var projectName: String
+    /// Chat name from the transcript (`customTitle` or `aiTitle`). Nil until it has been read.
+    public var title: String?
+    /// Claude Code transcript (`transcript_path` in hook payloads), used to read `title`.
+    public var transcriptPath: String?
     public var state: AgentState
     public var pendingTool: ToolSummary?
     /// When the current (displayed) state started. Kept from PreToolUse when escalating to
@@ -49,9 +53,18 @@ public struct Session: Identifiable, Equatable, Sendable {
         self.pendingToolCount = pendingToolCount
     }
 
+    /// Main label: the chat name, or the project folder when the chat has no name yet.
+    public var displayName: String { title ?? projectName }
+
+    /// "Chat name · project" when the chat has a name, otherwise just the project.
+    public var fullName: String { title.map { "\($0) · \(projectName)" } ?? projectName }
+
+    /// Folder name of `cwd`. Worktrees (`<repo>/.claude/worktrees/<name>`) are named after the repo.
     public static func projectName(for cwd: String) -> String {
         guard !cwd.isEmpty else { return "Okänt projekt" }
-        let name = URL(fileURLWithPath: cwd).lastPathComponent
+        var path = cwd
+        if let range = path.range(of: "/.claude/worktrees/") { path = String(path[..<range.lowerBound]) }
+        let name = URL(fileURLWithPath: path).lastPathComponent
         return name.isEmpty || name == "/" ? cwd : name
     }
 }

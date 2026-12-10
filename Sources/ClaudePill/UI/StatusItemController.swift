@@ -45,7 +45,7 @@ final class StatusItemController: NSObject {
     private func observe() {
         withObservationTracking {
             _ = store.aggregateState
-            _ = store.sessions.first?.projectName
+            _ = store.sessions.first?.displayName
             _ = store.sessions.count
             _ = store.now // elapsed time in the pill can change its width
         } onChange: { [weak self] in

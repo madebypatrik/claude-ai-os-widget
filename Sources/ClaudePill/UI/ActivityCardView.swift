@@ -48,7 +48,7 @@ struct ActivityCardView: View {
             Text(headerTrailing)
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                .truncationMode(.tail)
             Button { panel.onClose?() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .bold))
@@ -66,7 +66,7 @@ struct ActivityCardView: View {
     private var headerTrailing: String {
         switch sessions.count {
         case 0: ""
-        case 1: sessions[0].projectName
+        case 1: sessions[0].displayName
         default: "\(sessions.count) sessioner"
         }
     }
@@ -122,7 +122,9 @@ struct ActivityCardView: View {
         } else {
             detail = Text("Pågår")
         }
-        return Text("\(detail) · \(Text(time).monospacedDigit())")
+        // The header shows the chat name; keep the project visible here.
+        let project = session.title == nil ? Text("") : Text("\(session.projectName) · ")
+        return Text("\(project)\(detail) · \(Text(time).monospacedDigit())")
             .font(.system(size: 14))
             .foregroundStyle(Theme.bodyText)
             .lineLimit(2)
@@ -158,7 +160,7 @@ private struct SessionRow: View {
             HStack(spacing: 10) {
                 StatusDot(state: session.state, size: 8)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(session.projectName)
+                    Text(session.displayName)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white)
                         .lineLimit(1)
@@ -181,7 +183,12 @@ private struct SessionRow: View {
         .onHover { hovering = $0 }
     }
 
+    /// "project · status" when the chat has a name (the name is on the first line).
     private var statusLine: String {
+        session.title == nil ? status : "\(session.projectName) · \(status)"
+    }
+
+    private var status: String {
         switch session.state.displayState {
         case .needsApproval: session.pendingTool?.plainText ?? "Väntar på godkännande"
         case .yourTurn: "Din tur"

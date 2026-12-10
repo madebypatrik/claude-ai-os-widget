@@ -41,7 +41,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         default:
             return
         }
-        content.subtitle = session.projectName
+        content.subtitle = session.fullName
         content.userInfo = ["cwd": session.cwd]
         content.threadIdentifier = session.id
 

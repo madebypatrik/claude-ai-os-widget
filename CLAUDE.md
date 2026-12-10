@@ -22,6 +22,7 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 | `~/.claude/settings.json` | `--install-hooks` | Hook entries are merged in; existing hooks are kept |
 | `~/.claude/settings.json.claudepill.bak` | `--install-hooks` | Backup taken before the first change |
 | `/Applications/ClaudePill.app` | `scripts/install.sh` | Installed app |
+| `~/.claude/projects/**/*.jsonl` | Claude Code (read only) | Chat names (`custom-title` / `ai-title` lines) |
 
 ## Rules
 
@@ -29,6 +30,7 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 - The hook installer must never overwrite a `settings.json` it cannot parse, and must only touch hook groups whose command contains `/.claudepill/report.sh`. When testing the installer, point it at a copy with `CLAUDEPILL_HOME`.
 - `report.sh` must never write to stdout and must always exit 0. Hook output is injected into Claude's context.
 - The event server must stay bound to `127.0.0.1` and keep rejecting requests that carry an `Origin` header.
+- Transcripts are read only through `TranscriptTitle.allowedPath` (`.jsonl` under `~/.claude/projects`). Never keep or show anything from them but the title.
 - Keep `ClaudePillCore` free of AppKit and SwiftUI so the state machine stays unit-testable. Time is always passed in.
 - Never commit personal data: no real home paths, client or project names, emails or tokens. Fixtures and previews use `/Users/dev/projects/my-app`.
 - Never commit `.build/`, `build/` or `.env*` files.
