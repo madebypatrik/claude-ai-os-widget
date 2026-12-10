@@ -84,7 +84,7 @@ private struct CompactRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                StatusDot(state: session.state, size: 7)
+                StatusDot(state: session.state, size: 7, backgroundJob: session.showsBackgroundJob)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
                         .font(.system(size: 12, weight: .medium))
@@ -108,10 +108,16 @@ private struct CompactRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Öppna Claude (\(session.fullName))")
+        .help(session.showsBackgroundJob
+            ? "Öppna Claude (\(session.fullName)) – \(Theme.backgroundJobLabel)"
+            : "Öppna Claude (\(session.fullName))")
     }
 
     private var title: String {
+        session.showsBackgroundJob ? "\(baseTitle) · \(Theme.backgroundJobShort)" : baseTitle
+    }
+
+    private var baseTitle: String {
         switch session.state.displayState {
         case .needsApproval where session.pendingTool?.asksUser == true: "Claude har en fråga"
         case .needsApproval: "Väntar på godkännande"

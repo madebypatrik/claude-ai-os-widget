@@ -90,6 +90,7 @@ public struct StateMachine: Sendable {
             session.projectName = Session.projectName(for: cwd)
         }
         if let path = event.transcriptPath, !path.isEmpty { session.transcriptPath = path }
+        if let pid = event.claudePid { session.claudePid = pid }
         session.lastEventAt = now
         let previous = session.state
 
@@ -183,7 +184,9 @@ public struct StateMachine: Sendable {
             let idleFor = now.timeIntervalSince(session.lastEventAt)
 
             let expired: Bool
-            if session.state.needsAttention {
+            if session.hasBackgroundJob {
+                expired = false // a job is still running for this chat
+            } else if session.state.needsAttention {
                 // Waiting for the user: keep it until they act (or the optional timeout).
                 expired = session.state == .yourTurn && config.yourTurnTimeout.map { idleFor >= $0 } == true
             } else if session.state == .idle {
@@ -227,6 +230,28 @@ public struct StateMachine: Sendable {
     public mutating func remove(sessionId: String) -> StateTransition? {
         guard let session = sessions.removeValue(forKey: sessionId) else { return nil }
         return StateTransition(sessionId: sessionId, from: session.state, to: .idle, session: nil)
+    }
+
+    /// Sessions whose `claude` process is known: (session id, pid).
+    public var sessionPids: [(id: String, pid: Int32)] {
+        sessions.values.compactMap { s in s.claudePid.map { (s.id, $0) } }.sorted { $0.id < $1.id }
+    }
+
+    /// Updates the background-job flag. Returns true if it changed.
+    @discardableResult
+    public mutating func setBackgroundJob(_ running: Bool, for sessionId: String, now: Date = Date()) -> Bool {
+        guard var session = sessions[sessionId], session.hasBackgroundJob != running else { return false }
+        session.hasBackgroundJob = running
+        // The job just ended: the chat counts as quiet from now on, not from the last hook event.
+        if !running { session.lastEventAt = now }
+        sessions[sessionId] = session
+        return true
+    }
+
+    /// Forgets a pid that no longer belongs to a `claude` process.
+    public mutating func clearPid(for sessionId: String) {
+        sessions[sessionId]?.claudePid = nil
+        sessions[sessionId]?.hasBackgroundJob = false
     }
 
     /// Sets the chat name read from the transcript. Returns true if it changed.

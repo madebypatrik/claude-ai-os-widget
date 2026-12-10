@@ -112,7 +112,8 @@ final class EventServer {
         switch (request.method, path) {
         case ("POST", "/event"):
             do {
-                let event = try HookEvent.decode(request.body)
+                var event = try HookEvent.decode(request.body)
+                event.claudePid = HookEvent.parsePid(request.headers["x-claude-pid"])
                 send(HTTPRequestParser.response(status: 200, reason: "OK", body: "ok"), on: connection)
                 onEvent?(event)
             } catch {

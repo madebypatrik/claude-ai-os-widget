@@ -37,10 +37,18 @@ enum PreviewRenderer {
         multi.debugSetTitle("Ny startsida", for: "web-app")
         approval.debugSetTitle("Fixa inloggningsbuggen", for: "my-app")
         let idle = SessionStore(settings: settings)
+        let background = store([("Stop", "my-app", nil, nil), ("Stop", "web-app", nil, nil)], ago: 300)
+        background.debugSetTitle("Rendera alla videor", for: "my-app")
+        background.debugSetTitle("Ny startsida", for: "web-app")
+        background.debugSetBackgroundJob(true, for: "my-app")
+        let backgroundSingle = store([("Stop", "my-app", nil, nil)], ago: 300)
+        backgroundSingle.debugSetTitle("Rendera alla videor", for: "my-app")
+        backgroundSingle.debugSetBackgroundJob(true, for: "my-app")
 
         let panel = PanelModel()
         panel.isVisible = true
-        for (name, s) in [("approval", approval), ("yourturn", yourTurn), ("working", working), ("multi", multi), ("idle", idle)] {
+        for (name, s) in [("approval", approval), ("yourturn", yourTurn), ("working", working), ("multi", multi), ("idle", idle),
+                        ("background", background), ("background-single", backgroundSingle)] {
             write(PillView(store: s).padding(6).background(Color(white: 0.92)), to: dir.appendingPathComponent("pill-\(name).png"))
             let card = ActivityCardView(store: s, panel: panel, port: 47824, onOpen: { _ in }, onSnooze: {})
                 .padding(10).background(Color(white: 0.92)).environment(\.colorScheme, .dark)

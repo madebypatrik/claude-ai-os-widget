@@ -31,6 +31,13 @@ public struct Session: Identifiable, Equatable, Sendable {
     public var approvalDeadline: Date?
     /// Number of PreToolUse events without a matching PostToolUse (parallel tool calls).
     public var pendingToolCount: Int
+    /// Pid of the session's `claude` process (from hook events). Used to look for background jobs.
+    public var claudePid: Int32?
+    /// True while a shell started by the session's Bash tool is still running after Claude's turn ended.
+    public var hasBackgroundJob: Bool = false
+
+    /// The background-job marker only means something when Claude itself is not working.
+    public var showsBackgroundJob: Bool { hasBackgroundJob && (state == .yourTurn || state == .idle) }
 
     public init(
         id: String,

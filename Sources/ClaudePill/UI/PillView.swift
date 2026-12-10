@@ -103,17 +103,31 @@ struct AttentionPulse: View {
 struct StatusDot: View {
     let state: AgentState
     var size: CGFloat = 8
+    /// Pulsing ring around the dot: a background job still runs for this chat.
+    var backgroundJob = false
 
     var body: some View {
         let dot = Circle()
             .fill(Theme.color(for: state))
             .frame(width: size, height: size)
-        if state.displayState == .working {
-            dot.phaseAnimator([1.0, 0.3]) { content, opacity in
-                content.opacity(opacity)
-            } animation: { _ in .easeInOut(duration: 0.8) }
-        } else {
-            dot
+        Group {
+            if state.displayState == .working {
+                dot.phaseAnimator([1.0, 0.3]) { content, opacity in
+                    content.opacity(opacity)
+                } animation: { _ in .easeInOut(duration: 0.8) }
+            } else {
+                dot
+            }
+        }
+        .frame(width: size + 6, height: size + 6)
+        .overlay {
+            if backgroundJob {
+                Circle()
+                    .strokeBorder(Theme.gray, lineWidth: 1.5)
+                    .phaseAnimator([1.0, 0.25]) { content, opacity in
+                        content.opacity(opacity)
+                    } animation: { _ in .easeInOut(duration: 1.2) }
+            }
         }
     }
 }
