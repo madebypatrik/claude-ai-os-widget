@@ -75,6 +75,12 @@ public struct HookEvent: Decodable, Sendable, Equatable {
 
     public var kind: Kind { Kind(name: eventName) }
 
+    /// True for a Bash call with `run_in_background`: its shell goes on after the tool has returned.
+    public var startsBackgroundJob: Bool {
+        guard toolName == "Bash", case .object(let input)? = toolInput else { return false }
+        return input["run_in_background"] == .bool(true)
+    }
+
     public init(
         eventName: String,
         sessionId: String,

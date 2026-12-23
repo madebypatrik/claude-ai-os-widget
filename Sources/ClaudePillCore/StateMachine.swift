@@ -192,6 +192,11 @@ public struct StateMachine: Sendable {
 
         case .postToolUse:
             session.pendingToolCount = max(0, session.pendingToolCount - 1)
+            // Show the job at once. Only with a known pid, so that a probe can also clear it again.
+            if event.startsBackgroundJob, session.claudePid != nil,
+               event.eventName.lowercased() == "posttooluse" {
+                session.hasBackgroundJob = true
+            }
             switch session.state {
             case .toolPending, .needsApproval:
                 if session.pendingToolCount == 0 {
@@ -336,6 +341,15 @@ public struct StateMachine: Sendable {
         if !running { session.lastEventAt = now }
         sessions[sessionId] = session
         return true
+    }
+
+    /// Takes the result of looking at the `claude` process. While a tool is running its own shell looks
+    /// like a job, so then only "no shell at all" is believed. Returns true if the flag changed.
+    @discardableResult
+    public mutating func applyJobProbe(_ running: Bool, for sessionId: String, now: Date = Date()) -> Bool {
+        guard let state = sessions[sessionId]?.state else { return false }
+        if running, state == .toolPending || state == .needsApproval { return false }
+        return setBackgroundJob(running, for: sessionId, now: now)
     }
 
     /// Forgets a pid that no longer belongs to a `claude` process.

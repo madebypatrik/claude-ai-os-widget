@@ -25,7 +25,7 @@ enum Theme {
         }
     }
 
-    /// Shown next to a chat whose background job still runs after Claude's turn.
+    /// Shown next to a chat whose background job is running.
     static let backgroundJobLabel = "Bakgrundsjobb kör"
     /// Short form for the narrow compact widget.
     static let backgroundJobShort = "jobb kör"

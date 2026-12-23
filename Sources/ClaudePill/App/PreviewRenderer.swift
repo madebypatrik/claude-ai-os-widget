@@ -49,6 +49,10 @@ enum PreviewRenderer {
         backgroundSingle.debugSetTitle("Rendera alla videor", for: "my-app")
         backgroundSingle.debugSetBackgroundJob(true, for: "my-app")
 
+        let backgroundWorking = store([("UserPromptSubmit", "my-app", nil, nil)], ago: 40)
+        backgroundWorking.debugSetTitle("Rendera alla videor", for: "my-app")
+        backgroundWorking.debugSetBackgroundJob(true, for: "my-app")
+
         // Time left and plan steps, on a row and on a single-session card.
         func addPlan(_ store: SessionStore, session: String) {
             let steps = ["completed", "in_progress", "pending", "pending", "pending"]
@@ -89,6 +93,7 @@ enum PreviewRenderer {
         panel.isVisible = true
         for (name, s) in [("approval", approval), ("yourturn", yourTurn), ("working", working), ("multi", multi), ("idle", idle),
                         ("background", background), ("background-single", backgroundSingle),
+                        ("background-working", backgroundWorking),
                         ("timeleft", timeLeft), ("timeleft-single", timeLeftSingle), ("groups", groups)] {
             write(PillView(store: s).padding(6).background(Color(white: 0.92)), to: dir.appendingPathComponent("pill-\(name).png"))
             let card = ActivityCardView(store: s, panel: panel, port: 47824, onOpen: { _ in }, onSnooze: {})

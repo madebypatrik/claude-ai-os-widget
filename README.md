@@ -50,7 +50,7 @@
 
 Next to the ring, a timer shows how long the most urgent session has been in its current state. Hover the pill for the state in words.
 
-**Background jobs.** When Claude's turn is over but a command it started with `run_in_background` is still running, the chat's dot gets a pulsing green and yellow ring and the row says "Bakgrundsjobb kör". A chat with a running job is never auto-removed. Only shell commands are detected (Bash and Monitor); background subagents run inside Claude's own process and do not show.
+**Background jobs.** While a command Claude started with `run_in_background` is running, also while Claude works on, the menu bar pill and the chat's dot get a pulsing green and yellow ring and the row says "Bakgrundsjobb kör". A chat with a running job is never auto-removed. Only shell commands are detected (Bash and Monitor); background subagents run inside Claude's own process and do not show.
 
 **Time left.** The clock on a working row (`<5 min`) is an upper bound, not a countdown: about 80 % of your earlier answers that ran this long were done within that time. It can go up while Claude works. It is hidden for the first 30 seconds, when fewer than 15 earlier answers ran longer than the current one (so a new install shows nothing at first), when the bound is above 15 minutes, and for the rest of an answer that waited for you. "steg 2/5" shows when Claude keeps a task list in the Claude app.
 
@@ -122,7 +122,7 @@ Claude Code ──hook──▶ ~/.claudepill/report.sh ──POST──▶ 127.
 1. The installer merges ClaudePill's hooks into `~/.claude/settings.json`. Your existing hooks are kept, and the file is backed up to `~/.claude/settings.json.claudepill.bak` first. A file that cannot be parsed is never overwritten.
 2. `report.sh` forwards each hook payload to the app on localhost and always exits 0, so it can never block Claude.
 3. A pure state machine turns events into states per session.
-4. `report.sh` also sends the pid of the `claude` process that ran the hook (`X-Claude-Pid` header). Every 5 seconds the app lists that process's child processes, but only while Claude is not working. A shell that loaded a Claude Code shell snapshot (`~/.claude/shell-snapshots/`) means a background job is still running.
+4. `report.sh` also sends the pid of the `claude` process that ran the hook (`X-Claude-Pid` header). Every 5 seconds the app lists that process's child processes; while a tool is running only "no shell at all" is believed, and a `Bash` hook event with `run_in_background` shows the job at once. A shell that loaded a Claude Code shell snapshot (`~/.claude/shell-snapshots/`) means a background job is still running.
 5. The chat name is read from the session's transcript (`transcript_path` in the hook payload). Only `custom-title` and `ai-title` lines are parsed, and after the first read only new lines are read.
 
 ### Development

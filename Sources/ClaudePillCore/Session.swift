@@ -33,11 +33,11 @@ public struct Session: Identifiable, Equatable, Sendable {
     public var pendingToolCount: Int
     /// Pid of the session's `claude` process (from hook events). Used to look for background jobs.
     public var claudePid: Int32?
-    /// True while a shell started by the session's Bash tool is still running after Claude's turn ended.
+    /// True while a background shell started by the session's Bash tool is still running.
     public var hasBackgroundJob: Bool = false
 
-    /// The background-job marker only means something when Claude itself is not working.
-    public var showsBackgroundJob: Bool { hasBackgroundJob && (state == .yourTurn || state == .idle) }
+    /// The marker is shown in every state, also while Claude works on.
+    public var showsBackgroundJob: Bool { hasBackgroundJob }
 
     /// When the user closed the session's row. The session is still tracked but not shown until
     /// it needs the user again (see `StateMachine.dismiss`). Nil = shown.

@@ -9,8 +9,10 @@ struct PillView: View {
     var body: some View {
         let state = store.aggregateState.displayState
 
+        let job = store.sessions.contains { $0.showsBackgroundJob }
+
         Group {
-            if state == .idle {
+            if state == .idle, !job {
                 // Idle: brand icon on a black capsule so it stands out on any menu bar color.
                 Image(systemName: Theme.brandSymbol)
                     .font(.system(size: 11, weight: .bold))
@@ -25,6 +27,10 @@ struct PillView: View {
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(Theme.brand)
                     StatusRing(state: state)
+                        .frame(width: job ? 16 : nil, height: job ? 16 : nil)
+                        .overlay {
+                            if job { BackgroundJobRing() } // green and yellow: a background job runs
+                        }
                     if let top = store.sessions.first {
                         Text(Theme.elapsed(since: top.stateSince, now: store.now))
                             .font(.system(size: 12).monospacedDigit())
@@ -43,7 +49,7 @@ struct PillView: View {
                         Capsule().strokeBorder(Theme.brand.opacity(0.9), lineWidth: 1)
                     }
                 }
-                .help(Theme.pillLabel(for: state))
+                .help(job ? "\(Theme.pillLabel(for: state)) – \(Theme.backgroundJobLabel)" : Theme.pillLabel(for: state))
             }
         }
         .fixedSize()
@@ -129,7 +135,7 @@ struct StatusDot: View {
 }
 
 /// Pulses like before and changes between green and yellow. The color switches while the ring is faint.
-private struct BackgroundJobRing: View {
+struct BackgroundJobRing: View {
     private enum Phase: CaseIterable {
         case green, greenFaint, yellowFaint, yellow
 
