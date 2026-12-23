@@ -15,6 +15,7 @@ final class AppSettings {
         static let autoExpand = "autoExpand"
         static let didOnboard = "didCompleteOnboarding"
         static let alwaysVisible = "alwaysVisible"
+        static let gesturesEnabled = "gesturesEnabled"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -25,6 +26,8 @@ final class AppSettings {
     var didCompleteOnboarding: Bool { didSet { defaults.set(didCompleteOnboarding, forKey: Key.didOnboard) } }
     /// Floating small widget under the pill all the time (off: info lives in the pill, card drops down when needed).
     var alwaysVisible: Bool { didSet { defaults.set(alwaysVisible, forKey: Key.alwaysVisible) } }
+    /// Hand gestures through the camera switch tabs and apps. Off by default: the camera light is on while it runs.
+    var gesturesEnabled: Bool { didSet { defaults.set(gesturesEnabled, forKey: Key.gesturesEnabled) } }
 
     /// Backed by `SMAppService`, so it reflects what System Settings says.
     var launchAtLogin: Bool {
@@ -50,12 +53,14 @@ final class AppSettings {
             Key.autoExpand: true,
             Key.didOnboard: false,
             Key.alwaysVisible: false,
+            Key.gesturesEnabled: false,
         ])
         port = defaults.integer(forKey: Key.port)
         soundEnabled = defaults.bool(forKey: Key.soundEnabled)
         autoExpand = defaults.bool(forKey: Key.autoExpand)
         didCompleteOnboarding = defaults.bool(forKey: Key.didOnboard)
         alwaysVisible = defaults.bool(forKey: Key.alwaysVisible)
+        gesturesEnabled = defaults.bool(forKey: Key.gesturesEnabled)
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
