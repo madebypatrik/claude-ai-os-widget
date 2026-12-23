@@ -61,7 +61,47 @@ public struct StateMachine: Sendable {
     }
 
     /// Sessions the user has not closed.
-    private var visibleSessions: [Session] { sessions.values.filter { $0.dismissedAt == nil } }
+    private var visibleSessions: [Session] { sessions.values.filter { $0.dismissedAt == nil && $0.pausedAt == nil } }
+
+    /// Sessions the user put aside, in the order they were paused.
+    public var pausedSessions: [Session] {
+        sessions.values.filter { $0.pausedAt != nil }
+            .sorted { ($0.pausedAt!, $0.id) < ($1.pausedAt!, $1.id) }
+    }
+
+    /// Puts a session aside. Returns a transition without a session, like `remove`,
+    /// so notifications and reminders are cleared.
+    @discardableResult
+    public mutating func pause(sessionId: String, now: Date = Date()) -> StateTransition? {
+        guard let session = sessions[sessionId], session.pausedAt == nil else { return nil }
+        sessions[sessionId]?.pausedAt = now
+        sessions[sessionId]?.dismissedAt = nil
+        return StateTransition(sessionId: sessionId, from: session.state, to: .idle, session: nil)
+    }
+
+    /// Brings a paused session back to the list.
+    public mutating func resume(sessionId: String, now: Date = Date()) {
+        guard sessions[sessionId]?.pausedAt != nil else { return }
+        sessions[sessionId]?.pausedAt = nil
+        sessions[sessionId]?.lastEventAt = now // the expiry timers start over
+    }
+
+    public var pausedSnapshot: [PausedSession] {
+        pausedSessions.map {
+            PausedSession(id: $0.id, cwd: $0.cwd, title: $0.title, transcriptPath: $0.transcriptPath, pausedAt: $0.pausedAt!)
+        }
+    }
+
+    /// Puts back the paused sessions saved before a restart.
+    public mutating func restore(_ paused: [PausedSession]) {
+        for saved in paused where sessions[saved.id] == nil {
+            var session = Session(id: saved.id, cwd: saved.cwd, stateSince: saved.pausedAt, lastEventAt: saved.pausedAt)
+            session.title = saved.title
+            session.transcriptPath = saved.transcriptPath
+            session.pausedAt = saved.pausedAt
+            sessions[saved.id] = session
+        }
+    }
 
     /// Visible sessions sorted by urgency, then by how long they have waited.
     public var orderedSessions: [Session] {
@@ -92,6 +132,8 @@ public struct StateMachine: Sendable {
             return []
         }
         if kind == .sessionEnd {
+            // A paused chat is kept after its process ends; the user comes back to it later.
+            if sessions[event.sessionId]?.pausedAt != nil { return [] }
             return remove(sessionId: event.sessionId).map { [$0] } ?? []
         }
 
@@ -203,8 +245,9 @@ public struct StateMachine: Sendable {
             || (previous != session.state && session.state.needsAttention) {
             session.dismissedAt = nil
         }
+        if kind == .userPromptSubmit { session.pausedAt = nil }
         sessions[session.id] = session
-        guard previous != session.state else { return [] }
+        guard previous != session.state, session.pausedAt == nil else { return [] }
         return [StateTransition(sessionId: session.id, from: previous, to: session.state, session: session)]
     }
 
@@ -213,7 +256,7 @@ public struct StateMachine: Sendable {
     public mutating func tick(now: Date = Date()) -> [StateTransition] {
         var transitions: [StateTransition] = []
         for id in sessions.keys.sorted() {
-            guard var session = sessions[id] else { continue }
+            guard var session = sessions[id], session.pausedAt == nil else { continue }
             let idleFor = now.timeIntervalSince(session.lastEventAt)
 
             let expired: Bool

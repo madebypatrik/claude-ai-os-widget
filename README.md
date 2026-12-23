@@ -93,6 +93,7 @@ This builds the app, copies it to `/Applications`, turns on start at login and a
 - **Click a session** (or its notification) to open that exact chat in the Claude app. Sessions started in a terminal just bring Claude forward
 - **Påminn om 5 min** hides the card for 5 minutes, **×** for 2 minutes
 - **Groups** (menu → Gruppera med Claude Sonnet, off by default): the card sorts sessions by project. Click a chip to show or hide a group; every chip keeps its count, and a dot means a hidden session waits for you. Right-click a row to move it
+- **⏸** on a session row puts it in the **Pausade** list at the bottom of the card, folded away with a count. It stays silent until you take it back (▶) or send it a new prompt, and survives a restart
 - **×** on a session row closes only that session; it comes back when you send a new prompt or Claude needs you again
 
 ### ✋ Hand gestures (optional)
@@ -147,6 +148,7 @@ scripts/build-app.sh --dmg                           # build/ClaudePill.app + .d
 - To open the right chat, the app looks up the chat's id in the Claude app's session files (`~/Library/Application Support/Claude/claude-code-sessions`). It only searches for the session id and never keeps their content.
 - To get chat names, the app reads transcripts, but only `.jsonl` files inside `~/.claude/projects`. Other paths in a payload are ignored, and only the title lines are kept.
 - To spot background jobs, the app reads the argument lists of the `claude` process's direct child processes (your own processes only). It only checks for the shell-snapshot path and never keeps or shows the command.
+- To keep the pause list across restarts, the app stores each paused chat's id, folder, chat name, transcript path and pause time in its own preferences. They are removed when the chat is resumed or removed.
 - To estimate the time left, the app stores the lengths in seconds of your latest 300 answers in its own preferences, without project, chat name or date. From Claude's task list it only keeps the state of each step, never the text.
 - The hook script never writes to stdout, so it cannot inject anything into Claude's context.
 - Hand gestures (off by default) use the built-in camera. Each frame is analysed in memory with Apple's Vision framework, about 15 times a second, and dropped at once: no image, video or hand data is stored or sent.

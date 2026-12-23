@@ -286,4 +286,57 @@ final class StateMachineTests: XCTestCase {
         machine.handle(event("PermissionRequest", tool: "Bash", command: "pwd"), now: at(2))
         XCTAssertEqual(machine.orderedSessions.map(\.id), ["s1"])
     }
+
+    // MARK: - Pausing
+
+    func testPausedSessionLeavesTheListAndStaysSilent() {
+        var machine = StateMachine()
+        machine.handle(event("UserPromptSubmit", session: "s1"), now: t0)
+        machine.handle(event("UserPromptSubmit", session: "s2"), now: t0)
+        XCTAssertNil(machine.pause(sessionId: "s1", now: at(1))?.session)
+        XCTAssertEqual(machine.orderedSessions.map(\.id), ["s2"])
+        XCTAssertEqual(machine.pausedSessions.map(\.id), ["s1"])
+        XCTAssertEqual(machine.handle(event("Stop", session: "s1"), now: at(2)), [], "no notification")
+        XCTAssertEqual(machine.attentionSessions, [])
+        XCTAssertEqual(machine.aggregateState, .working)
+    }
+
+    func testPausedSessionNeverExpires() {
+        var machine = StateMachine()
+        machine.handle(event("UserPromptSubmit"), now: t0)
+        machine.pause(sessionId: "s1", now: at(1))
+        XCTAssertEqual(machine.tick(now: at(7 * 86400)), [])
+        XCTAssertEqual(machine.pausedSessions.map(\.id), ["s1"])
+    }
+
+    func testResumeAndNewPromptBringASessionBack() {
+        var machine = StateMachine()
+        machine.handle(event("Stop"), now: t0)
+        machine.pause(sessionId: "s1", now: at(1))
+        machine.resume(sessionId: "s1", now: at(2))
+        XCTAssertEqual(machine.orderedSessions.map(\.id), ["s1"])
+        machine.pause(sessionId: "s1", now: at(3))
+        machine.handle(event("UserPromptSubmit"), now: at(4))
+        XCTAssertEqual(machine.pausedSessions, [])
+        XCTAssertEqual(machine.orderedSessions.map(\.id), ["s1"])
+    }
+
+    func testPausedSessionsSurviveARestart() {
+        var machine = StateMachine()
+        machine.handle(event("Stop"), now: t0)
+        machine.setTitle("Senare", for: "s1")
+        machine.pause(sessionId: "s1", now: at(1))
+        var restarted = StateMachine()
+        restarted.restore(machine.pausedSnapshot)
+        XCTAssertEqual(restarted.pausedSessions.map(\.title), ["Senare"])
+        XCTAssertEqual(restarted.orderedSessions, [])
+    }
+
+    func testPausedSessionIsKeptWhenItsProcessEnds() {
+        var machine = StateMachine()
+        machine.handle(event("Stop"), now: t0)
+        machine.pause(sessionId: "s1", now: at(1))
+        XCTAssertEqual(machine.handle(event("SessionEnd"), now: at(2)), [])
+        XCTAssertEqual(machine.pausedSessions.map(\.id), ["s1"])
+    }
 }

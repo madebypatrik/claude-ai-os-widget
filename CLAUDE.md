@@ -21,7 +21,7 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 | `~/.claudepill/report.sh` | `--install-hooks` | Forwards hook payloads to the app |
 | `~/.claude/settings.json` | `--install-hooks` | Hook entries are merged in; existing hooks are kept |
 | `~/.claude/settings.json.claudepill.bak` | `--install-hooks` | Backup taken before the first change |
-| ClaudePill's `UserDefaults` | the app | Settings, and `turnDurations`: lengths in seconds of the latest 300 answers |
+| ClaudePill's `UserDefaults` | the app | Settings, and `turnDurations`: lengths in seconds of the latest 300 answers, and `pausedSessions` |
 | `~/.claudepill/groups.json` | User (read only) | Optional own project groups |
 | `/Applications/ClaudePill.app` | `scripts/install.sh` | Installed app |
 | `~/.claude/projects/**/*.jsonl` | Claude Code (read only) | Chat names (`custom-title` / `ai-title` lines) |
