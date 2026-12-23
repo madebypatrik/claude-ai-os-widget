@@ -15,10 +15,11 @@ final class AppSettings {
         static let autoExpand = "autoExpand"
         static let didOnboard = "didCompleteOnboarding"
         static let alwaysVisible = "alwaysVisible"
+        static let turnDurations = "turnDurations"
         static let gesturesEnabled = "gesturesEnabled"
     }
 
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
 
     var port: Int { didSet { defaults.set(port, forKey: Key.port) } }
     var soundEnabled: Bool { didSet { defaults.set(soundEnabled, forKey: Key.soundEnabled) } }
@@ -28,6 +29,12 @@ final class AppSettings {
     var alwaysVisible: Bool { didSet { defaults.set(alwaysVisible, forKey: Key.alwaysVisible) } }
     /// Hand gestures through the camera switch tabs and apps. Off by default: the camera light is on while it runs.
     var gesturesEnabled: Bool { didSet { defaults.set(gesturesEnabled, forKey: Key.gesturesEnabled) } }
+
+    /// Lengths in seconds of the latest finished answers. No project, chat name or date is stored.
+    @ObservationIgnored var turnDurations: [TimeInterval] {
+        get { defaults.array(forKey: Key.turnDurations) as? [TimeInterval] ?? [] }
+        set { defaults.set(newValue, forKey: Key.turnDurations) }
+    }
 
     /// Backed by `SMAppService`, so it reflects what System Settings says.
     var launchAtLogin: Bool {

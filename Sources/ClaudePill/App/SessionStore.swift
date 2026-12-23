@@ -16,17 +16,35 @@ final class SessionStore {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private let titleReader = TranscriptTitleReader()
     @ObservationIgnored private var ticks = 0
+    let groups: GroupStore
     /// Seconds between background-job checks.
     static let backgroundJobInterval = 5
 
     init(settings: AppSettings) {
         self.settings = settings
-        machine = StateMachine(config: settings.stateMachineConfig)
+        groups = GroupStore(defaults: settings.defaults)
+        machine = StateMachine(config: settings.stateMachineConfig, turnDurations: settings.turnDurations)
     }
 
     var sessions: [Session] { machine.orderedSessions }
     var attentionSessions: [Session] { machine.attentionSessions }
     var aggregateState: AgentState { machine.aggregateState }
+
+    /// Sessions in the groups the card shows.
+    var shownSessions: [Session] { sessions.filter { groups.shows($0.id) } }
+
+    /// Menu toggle for grouping; sorts the chats that are already open.
+    func setGrouping(_ on: Bool) {
+        groups.isEnabled = on
+        for session in machine.sessions.values { classify(session.id) }
+    }
+
+    private func classify(_ sessionId: String) {
+        guard let session = machine.sessions[sessionId], let title = session.title else { return }
+        groups.classifyIfNeeded(sessionId: sessionId, title: title, project: session.projectName)
+    }
+
+    func minutesLeft(for session: Session) -> Int? { machine.minutesLeft(for: session, now: now) }
 
     func start() {
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
@@ -40,6 +58,7 @@ final class SessionStore {
         syncConfig()
         now = Date()
         let transitions = machine.handle(event, now: now)
+        if event.kind == .stop { settings.turnDurations = machine.turnDurations }
         publish(transitions)
         for transition in transitions where transition.session == nil {
             if let path = event.transcriptPath { Task { await titleReader.forget(transcriptPath: path) } }
@@ -55,6 +74,7 @@ final class SessionStore {
             let title = await reader.title(transcriptPath: path)
             guard let self, let title else { return }
             self.machine.setTitle(title, for: sessionId)
+            self.classify(sessionId)
         }
     }
 
@@ -63,9 +83,20 @@ final class SessionStore {
         machine.setBackgroundJob(running, for: sessionId, now: now)
     }
 
+    /// Previews: earlier answer lengths to estimate from.
+    func debugSetHistory(_ durations: [TimeInterval]) {
+        machine = StateMachine(config: settings.stateMachineConfig, turnDurations: durations)
+    }
+
     /// Previews: sets a chat name directly.
     func debugSetTitle(_ title: String, for sessionId: String) {
         machine.setTitle(title, for: sessionId)
+    }
+
+    /// × on a session row: hides it until it needs the user again.
+    func dismiss(_ sessionId: String) {
+        now = Date()
+        if let transition = machine.dismiss(sessionId: sessionId, now: now) { publish([transition]) }
     }
 
     func remove(_ sessionId: String) {
@@ -83,7 +114,9 @@ final class SessionStore {
         let sessions = machine.orderedSessions.map { s -> [String: Any] in
             ["id": s.id, "project": s.projectName, "title": s.title ?? NSNull(), "state": "\(s.state)",
              "tool": s.pendingTool?.name ?? NSNull(), "backgroundJob": s.hasBackgroundJob,
-             "pidKnown": s.claudePid != nil, "since": Int(now.timeIntervalSince(s.stateSince))]
+             "pidKnown": s.claudePid != nil, "since": Int(now.timeIntervalSince(s.stateSince)),
+             "step": s.visiblePlan?.current ?? NSNull(), "steps": s.visiblePlan?.total ?? NSNull(),
+             "minutesLeft": minutesLeft(for: s) ?? NSNull()]
         }
         let object: [String: Any] = ["aggregate": "\(machine.aggregateState.displayState)", "sessions": sessions]
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()

@@ -39,6 +39,22 @@ public struct Session: Identifiable, Equatable, Sendable {
     /// The background-job marker only means something when Claude itself is not working.
     public var showsBackgroundJob: Bool { hasBackgroundJob && (state == .yourTurn || state == .idle) }
 
+    /// When the user closed the session's row. The session is still tracked but not shown until
+    /// it needs the user again (see `StateMachine.dismiss`). Nil = shown.
+    public var dismissedAt: Date?
+
+    /// When the current answer started. Nil when there is no answer in progress, or when its length
+    /// says nothing about Claude's pace (it waited for the user, or its start is unclear).
+    public var turnStartedAt: Date?
+    /// Claude's task list for the current answer. Nil until Claude has made one.
+    public var plan: PlanProgress?
+
+    /// The task list while Claude works, when it has enough steps to say something.
+    public var visiblePlan: PlanProgress? {
+        guard state.displayState == .working, let plan, plan.total >= 2 else { return nil }
+        return plan
+    }
+
     public init(
         id: String,
         cwd: String,

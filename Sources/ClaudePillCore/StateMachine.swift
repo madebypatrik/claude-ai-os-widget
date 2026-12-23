@@ -45,21 +45,27 @@ public struct StateTransition: Equatable, Sendable {
 public struct StateMachine: Sendable {
     public var config: StateMachineConfig
     public private(set) var sessions: [String: Session] = [:]
+    /// Lengths in seconds of the latest finished answers, oldest first (see `TurnEstimator`).
+    public private(set) var turnDurations: [TimeInterval]
 
-    public init(config: StateMachineConfig = StateMachineConfig()) {
+    public init(config: StateMachineConfig = StateMachineConfig(), turnDurations: [TimeInterval] = []) {
         self.config = config
+        self.turnDurations = Array(turnDurations.suffix(TurnEstimator.historyLimit))
     }
 
     // MARK: - Queries
 
     /// Most urgent displayed state across sessions (`needsApproval` > `yourTurn` > `working` > `idle`).
     public var aggregateState: AgentState {
-        sessions.values.map(\.state.displayState).max() ?? .idle
+        visibleSessions.map(\.state.displayState).max() ?? .idle
     }
 
-    /// Sessions sorted by urgency, then by how long they have waited.
+    /// Sessions the user has not closed.
+    private var visibleSessions: [Session] { sessions.values.filter { $0.dismissedAt == nil } }
+
+    /// Visible sessions sorted by urgency, then by how long they have waited.
     public var orderedSessions: [Session] {
-        sessions.values.sorted {
+        visibleSessions.sorted {
             if $0.state.displayState != $1.state.displayState {
                 return $0.state.displayState > $1.state.displayState
             }
@@ -69,6 +75,12 @@ public struct StateMachine: Sendable {
     }
 
     public var attentionSessions: [Session] { orderedSessions.filter { $0.state.needsAttention } }
+
+    /// Upper bound in minutes for how long a working session has left, or nil when unknown.
+    public func minutesLeft(for session: Session, now: Date) -> Int? {
+        guard session.state.displayState == .working, let start = session.turnStartedAt else { return nil }
+        return TurnEstimator.minutesLeft(elapsed: now.timeIntervalSince(start), history: turnDurations)
+    }
 
     // MARK: - Events
 
@@ -99,11 +111,19 @@ public struct StateMachine: Sendable {
             break // registers the session as "Redo" (idle)
 
         case .userPromptSubmit:
+            // A prompt while Claude seems to work was queued or followed an interrupt: the start is unclear.
+            session.turnStartedAt = session.state.displayState == .working ? nil : now
+            session.plan = nil
             Self.set(&session, to: .working, now: now)
             Self.clearTool(&session)
 
         case .preToolUse:
             session.pendingToolCount += 1
+            if let update = event.planUpdate {
+                var plan = session.plan ?? PlanProgress()
+                plan.apply(update)
+                session.plan = plan
+            }
             let summary = event.toolSummary
             let autoApproved = !config.useApprovalTimer
                 || (event.toolName.map { config.autoApprovedTools.contains($0) } ?? false)
@@ -163,6 +183,10 @@ public struct StateMachine: Sendable {
             }
 
         case .stop:
+            if let start = session.turnStartedAt {
+                turnDurations.append(now.timeIntervalSince(start))
+                turnDurations.removeFirst(max(0, turnDurations.count - TurnEstimator.historyLimit))
+            }
             Self.set(&session, to: .yourTurn, now: now)
             Self.clearTool(&session)
 
@@ -170,6 +194,15 @@ public struct StateMachine: Sendable {
             break
         }
 
+        // Time spent waiting for the user says nothing about how long Claude needs.
+        if session.state.needsAttention { session.turnStartedAt = nil }
+        if session.state == .yourTurn { session.plan = nil }
+
+        // A closed row comes back on a new prompt or when the session starts to need the user.
+        if kind == .userPromptSubmit || kind == .permissionRequest
+            || (previous != session.state && session.state.needsAttention) {
+            session.dismissedAt = nil
+        }
         sessions[session.id] = session
         guard previous != session.state else { return [] }
         return [StateTransition(sessionId: session.id, from: previous, to: session.state, session: session)]
@@ -203,6 +236,8 @@ public struct StateMachine: Sendable {
             if session.state == .toolPending, let deadline = session.approvalDeadline, now >= deadline {
                 session.state = .needsApproval // stateSince stays at PreToolUse
                 session.approvalDeadline = nil
+                session.turnStartedAt = nil
+                session.dismissedAt = nil
                 sessions[id] = session
                 transitions.append(StateTransition(sessionId: id, from: .toolPending, to: .needsApproval, session: session))
             }
@@ -221,8 +256,20 @@ public struct StateMachine: Sendable {
         if previous != .toolPending { session.stateSince = now }
         session.state = .needsApproval
         session.approvalDeadline = nil
+        session.turnStartedAt = nil
+        session.dismissedAt = nil
         sessions[session.id] = session
         return [StateTransition(sessionId: session.id, from: previous, to: .needsApproval, session: session)]
+    }
+
+    /// Closes a session's row without forgetting the session: ongoing work does not bring it
+    /// back, but a new prompt or a new need for the user does. Returns a transition without a
+    /// session, like `remove`, so notifications and reminders are cleared.
+    @discardableResult
+    public mutating func dismiss(sessionId: String, now: Date = Date()) -> StateTransition? {
+        guard let session = sessions[sessionId], session.dismissedAt == nil else { return nil }
+        sessions[sessionId]?.dismissedAt = now
+        return StateTransition(sessionId: sessionId, from: session.state, to: .idle, session: nil)
     }
 
     /// Removes a session (e.g. from a context menu). Returns the transition if it existed.

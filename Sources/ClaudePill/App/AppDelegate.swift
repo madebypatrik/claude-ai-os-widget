@@ -227,6 +227,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(hint)
         }
         menu.addItem(.separator())
+        let grouping = item("Gruppera med Claude Sonnet", #selector(toggleGrouping))
+        grouping.state = store.groups.isEnabled ? .on : .off
+        menu.addItem(grouping)
         menu.addItem(item("Inställningar…", #selector(showSettings), key: ","))
         menu.addItem(item("Introduktion…", #selector(showOnboardingAction)))
         if HookInstaller().isInstalled {
@@ -289,6 +292,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func uninstallHooksAction() {
         if let error = uninstallHooks() { alert("Kunde inte avinstallera hooks", error) }
+    }
+
+    @objc private func toggleGrouping() {
+        store.setGrouping(!store.groups.isEnabled)
     }
 
     @objc private func clearSessions() {

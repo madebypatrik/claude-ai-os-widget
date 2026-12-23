@@ -25,6 +25,9 @@ struct ActivityCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(.bottom, 8)
+            if store.groups.isEnabled, !sessions.isEmpty {
+                GroupFilterBar(groups: store.groups, sessions: sessions).padding(.bottom, 10)
+            }
             content.padding(.bottom, 14)
             buttons
         }
@@ -82,15 +85,38 @@ struct ActivityCardView: View {
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.bodyText)
             }
+        } else if store.shownSessions.isEmpty {
+            Text("Inget i valda grupper")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.bodyText)
         } else if sessions.count == 1 {
             VStack(alignment: .leading, spacing: 4) {
                 title(for: sessions[0])
                 subtitle(for: sessions[0])
             }
+            .contextMenu { moveMenu(for: sessions[0]) }
         } else {
             VStack(spacing: 2) {
-                ForEach(sessions) { session in
-                    SessionRow(session: session, now: store.now) { onOpen(session) }
+                ForEach(store.shownSessions) { session in
+                    SessionRow(
+                        session: session,
+                        now: store.now,
+                        minutesLeft: store.minutesLeft(for: session),
+                        onDismiss: { store.dismiss(session.id) },
+                        action: { onOpen(session) }
+                    )
+                    .contextMenu { moveMenu(for: session) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func moveMenu(for session: Session) -> some View {
+        if store.groups.isEnabled {
+            Menu("Flytta till grupp") {
+                ForEach(store.groups.names, id: \.self) { name in
+                    Button(name) { store.groups.move(session.id, to: name) }
                 }
             }
         }
@@ -126,7 +152,9 @@ struct ActivityCardView: View {
         }
         // The header shows the chat name; keep the project visible here.
         let project = session.title == nil ? Text("") : Text("\(session.projectName) · ")
-        return Text("\(project)\(detail) · \(Text(time).monospacedDigit())")
+        let step = session.visiblePlan.map { " · \(Theme.planLabel($0))" } ?? ""
+        let left = store.minutesLeft(for: session).map { " · oftast klar inom \($0) min" } ?? ""
+        return Text("\(project)\(detail)\(step) · \(Text(time).monospacedDigit())\(left)")
             .font(.system(size: 14))
             .foregroundStyle(Theme.bodyText)
             .lineLimit(2)
@@ -154,10 +182,41 @@ struct ActivityCardView: View {
 private struct SessionRow: View {
     let session: Session
     let now: Date
+    /// Upper bound for the time left. Nil = no useful estimate.
+    let minutesLeft: Int?
+    let onDismiss: () -> Void
     let action: () -> Void
     @State private var hovering = false
+    @State private var hoveringClose = false
 
     var body: some View {
+        HStack(spacing: 0) {
+            openButton
+            closeButton
+        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(hovering ? 0.06 : 0)))
+        .onHover { hovering = $0 }
+    }
+
+    /// Always visible (dimmed) so it can be found without hovering.
+    private var closeButton: some View {
+        Button(action: onDismiss) {
+            Image(systemName: "xmark")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(hoveringClose ? .white : Theme.secondaryText)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(Theme.buttonBackground.opacity(hoveringClose ? 1 : 0)))
+                .padding(.trailing, 6)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hoveringClose = $0 }
+        .help("Stäng sessionen (visas igen när den behöver dig)")
+        .accessibilityLabel("Stäng \(session.displayName)")
+    }
+
+    private var openButton: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 StatusDot(state: session.state, size: 8, backgroundJob: session.showsBackgroundJob)
@@ -172,17 +231,30 @@ private struct SessionRow: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Text(Theme.elapsed(since: session.stateSince, now: now))
-                    .font(.system(size: 12).monospacedDigit())
-                    .foregroundStyle(session.state.needsAttention ? Theme.color(for: session.state) : Theme.gray)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(Theme.elapsed(since: session.stateSince, now: now))
+                        .font(.system(size: 12).monospacedDigit())
+                        .foregroundStyle(session.state.needsAttention ? Theme.color(for: session.state) : Theme.gray)
+                    if let minutesLeft { timeLeft(minutesLeft) }
+                }
+                .fixedSize()
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(hovering ? 0.06 : 0)))
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+    }
+
+    private func timeLeft(_ minutes: Int) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: "clock").font(.system(size: 10))
+            Text("<\(minutes) min").font(.system(size: 12).monospacedDigit())
+        }
+        .foregroundStyle(Theme.secondaryText)
+        .help("Oftast klar inom \(minutes) min, räknat på dina tidigare svar")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Oftast klar inom \(minutes) minuter")
     }
 
     /// "project · status" when the chat has a name (the name is on the first line).
@@ -197,6 +269,7 @@ private struct SessionRow: View {
         case .idle: "Redo"
         default: "Arbetar"
         }
+        if let plan = session.visiblePlan { return "\(base) · \(Theme.planLabel(plan))" }
         return session.showsBackgroundJob ? "\(base) · \(Theme.backgroundJobLabel)" : base
     }
 }

@@ -21,6 +21,8 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 | `~/.claudepill/report.sh` | `--install-hooks` | Forwards hook payloads to the app |
 | `~/.claude/settings.json` | `--install-hooks` | Hook entries are merged in; existing hooks are kept |
 | `~/.claude/settings.json.claudepill.bak` | `--install-hooks` | Backup taken before the first change |
+| ClaudePill's `UserDefaults` | the app | Settings, and `turnDurations`: lengths in seconds of the latest 300 answers |
+| `~/.claudepill/groups.json` | User (read only) | Optional own project groups |
 | `/Applications/ClaudePill.app` | `scripts/install.sh` | Installed app |
 | `~/.claude/projects/**/*.jsonl` | Claude Code (read only) | Chat names (`custom-title` / `ai-title` lines) |
 | `~/Library/Application Support/Claude/claude-code-sessions/*/*/local_*.json` | Claude app (read only) | Maps a CLI session id to the desktop chat id for `claude://code/continue?session=local_…` |
@@ -33,6 +35,8 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 - Background jobs are found only through `ProcessInspector`: direct children of a verified `claude` pid, checked for the shell-snapshot path. Never keep or show their commands.
 - The event server must stay bound to `127.0.0.1` and keep rejecting requests that carry an `Origin` header.
 - Transcripts are read only through `TranscriptTitle.allowedPath` (`.jsonl` under `~/.claude/projects`). Never keep or show anything from them but the title.
+- Time left (`TurnEstimator`) is an upper bound from earlier answer lengths, never a countdown. Store only the lengths, and from Claude's task list keep only step states (`PlanProgress`), never the text.
+- `GroupClassifier` is the only thing that sends chat data out: title and folder name, only with grouping on (off by default), with no tools, hooks or saved session.
 - Camera frames for hand gestures are analysed in memory only (`CameraGestureService`). Never write a frame, a video or hand points to disk or log, and keep gestures off by default.
 - Keep `ClaudePillCore` free of AppKit and SwiftUI so the state machine stays unit-testable. Time is always passed in.
 - Never commit personal data: no real home paths, client or project names, emails or tokens. Fixtures and previews use `/Users/dev/projects/my-app`.
