@@ -235,4 +235,55 @@ final class StateMachineTests: XCTestCase {
         machine.handle(event("SessionStart"), now: t0)
         XCTAssertEqual(machine.tick(now: at(30 * 60)).count, 1)
     }
+
+    // MARK: - Closing one session
+
+    func testDismissHidesOnlyThatSession() {
+        var machine = StateMachine()
+        machine.handle(event("Stop", session: "s1"), now: t0)
+        machine.handle(event("UserPromptSubmit", session: "s2"), now: t0)
+        let transition = machine.dismiss(sessionId: "s1", now: at(1))
+        XCTAssertEqual(transition?.sessionId, "s1")
+        XCTAssertNil(transition?.session)
+        XCTAssertEqual(machine.orderedSessions.map(\.id), ["s2"])
+        XCTAssertEqual(machine.attentionSessions, [])
+        XCTAssertEqual(machine.aggregateState, .working)
+        XCTAssertNil(machine.dismiss(sessionId: "s1", now: at(2)), "already closed")
+    }
+
+    func testDismissedWorkingSessionReturnsWhenItNeedsTheUser() {
+        var machine = StateMachine()
+        machine.handle(event("UserPromptSubmit"), now: t0)
+        machine.dismiss(sessionId: "s1", now: at(1))
+        machine.handle(event("PreToolUse", tool: "Read"), now: at(2))
+        machine.handle(event("PostToolUse", tool: "Read"), now: at(3))
+        XCTAssertEqual(machine.orderedSessions, [], "ongoing work keeps the row closed")
+        let transitions = machine.handle(event("Stop"), now: at(4))
+        XCTAssertEqual(transitions.map(\.to), [.yourTurn])
+        XCTAssertEqual(machine.orderedSessions.map(\.id), ["s1"])
+    }
+
+    func testDismissedSessionReturnsOnNewPrompt() {
+        var machine = StateMachine()
+        machine.handle(event("Stop"), now: t0)
+        machine.dismiss(sessionId: "s1", now: at(1))
+        machine.handle(event("UserPromptSubmit"), now: at(2))
+        XCTAssertEqual(machine.orderedSessions.map(\.id), ["s1"])
+    }
+
+    func testDismissedSessionReturnsWhenApprovalTimerFires() {
+        var machine = StateMachine(config: .init(approvalDelay: 3, useApprovalTimer: true))
+        machine.handle(event("PreToolUse", tool: "run_in_terminal"), now: t0)
+        machine.dismiss(sessionId: "s1", now: at(1))
+        XCTAssertEqual(machine.tick(now: at(3)).map(\.to), [.needsApproval])
+        XCTAssertEqual(machine.orderedSessions.map(\.id), ["s1"])
+    }
+
+    func testDismissedApprovalReturnsOnNewPermissionRequest() {
+        var machine = StateMachine()
+        machine.handle(event("PermissionRequest", tool: "Bash", command: "ls"), now: t0)
+        machine.dismiss(sessionId: "s1", now: at(1))
+        machine.handle(event("PermissionRequest", tool: "Bash", command: "pwd"), now: at(2))
+        XCTAssertEqual(machine.orderedSessions.map(\.id), ["s1"])
+    }
 }

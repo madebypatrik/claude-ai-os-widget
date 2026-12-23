@@ -90,7 +90,12 @@ struct ActivityCardView: View {
         } else {
             VStack(spacing: 2) {
                 ForEach(sessions) { session in
-                    SessionRow(session: session, now: store.now) { onOpen(session) }
+                    SessionRow(
+                        session: session,
+                        now: store.now,
+                        onDismiss: { store.dismiss(session.id) },
+                        action: { onOpen(session) }
+                    )
                 }
             }
         }
@@ -154,10 +159,39 @@ struct ActivityCardView: View {
 private struct SessionRow: View {
     let session: Session
     let now: Date
+    let onDismiss: () -> Void
     let action: () -> Void
     @State private var hovering = false
+    @State private var hoveringClose = false
 
     var body: some View {
+        HStack(spacing: 0) {
+            openButton
+            closeButton
+        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(hovering ? 0.06 : 0)))
+        .onHover { hovering = $0 }
+    }
+
+    /// Always visible (dimmed) so it can be found without hovering.
+    private var closeButton: some View {
+        Button(action: onDismiss) {
+            Image(systemName: "xmark")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(hoveringClose ? .white : Theme.secondaryText)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(Theme.buttonBackground.opacity(hoveringClose ? 1 : 0)))
+                .padding(.trailing, 6)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hoveringClose = $0 }
+        .help("Stäng sessionen (visas igen när den behöver dig)")
+        .accessibilityLabel("Stäng \(session.displayName)")
+    }
+
+    private var openButton: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 StatusDot(state: session.state, size: 8, backgroundJob: session.showsBackgroundJob)
@@ -179,10 +213,8 @@ private struct SessionRow: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(hovering ? 0.06 : 0)))
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
     }
 
     /// "project · status" when the chat has a name (the name is on the first line).

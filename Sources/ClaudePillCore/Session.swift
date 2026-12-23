@@ -39,6 +39,10 @@ public struct Session: Identifiable, Equatable, Sendable {
     /// The background-job marker only means something when Claude itself is not working.
     public var showsBackgroundJob: Bool { hasBackgroundJob && (state == .yourTurn || state == .idle) }
 
+    /// When the user closed the session's row. The session is still tracked but not shown until
+    /// it needs the user again (see `StateMachine.dismiss`). Nil = shown.
+    public var dismissedAt: Date?
+
     public init(
         id: String,
         cwd: String,

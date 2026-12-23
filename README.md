@@ -89,6 +89,7 @@ This builds the app, copies it to `/Applications`, turns on start at login and a
 - **Öppna Claude** opens the chat that waits for you (or the Claude app) and closes the card
 - **Click a session** (or its notification) to open that exact chat in the Claude app. Sessions started in a terminal just bring Claude forward
 - **Påminn om 5 min** hides the card for 5 minutes, **×** for 2 minutes
+- **×** on a session row closes only that session; it comes back when you send a new prompt or Claude needs you again
 
 ### Try it without Claude Code
 ```bash
