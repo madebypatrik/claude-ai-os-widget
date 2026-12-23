@@ -11,8 +11,11 @@ enum PreviewRenderer {
         let defaults = UserDefaults(suiteName: "claudepill.preview")!
         let settings = AppSettings(defaults: defaults)
 
-        func store(_ events: [(String, String, String?, String?)], ago: TimeInterval = 42) -> SessionStore {
+        func store(
+            _ events: [(String, String, String?, String?)], ago: TimeInterval = 42, history: [TimeInterval] = []
+        ) -> SessionStore {
             let store = SessionStore(settings: settings)
+            store.debugSetHistory(history)
             for (name, session, tool, command) in events {
                 store.ingest(HookEvent(
                     eventName: name, sessionId: session, cwd: "/Users/dev/projects/\(session)", toolName: tool,
@@ -45,10 +48,34 @@ enum PreviewRenderer {
         backgroundSingle.debugSetTitle("Rendera alla videor", for: "my-app")
         backgroundSingle.debugSetBackgroundJob(true, for: "my-app")
 
+        // Time left and plan steps, on a row and on a single-session card.
+        func addPlan(_ store: SessionStore, session: String) {
+            let steps = ["completed", "in_progress", "pending", "pending", "pending"]
+            store.ingest(HookEvent(
+                eventName: "PreToolUse", sessionId: session, cwd: "/Users/dev/projects/\(session)",
+                toolName: "mcp__ccd_turn__update_plan",
+                toolInput: .object(["items": .array(steps.map { .object(["status": .string($0)]) })])
+            ))
+            store.ingest(HookEvent(eventName: "PostToolUse", sessionId: session))
+            store.debugAdvance(by: 102)
+        }
+        let history = [TimeInterval](repeating: 300, count: 30)
+        let timeLeft = store([("UserPromptSubmit", "my-app", nil, nil),
+                              ("UserPromptSubmit", "a-long-project-name", nil, nil),
+                              ("Stop", "web-app", nil, nil)], ago: 102, history: history)
+        timeLeft.debugSetTitle("Fixa inloggningsbuggen", for: "my-app")
+        timeLeft.debugSetTitle("Skriv om hela betalflödet och testerna", for: "a-long-project-name")
+        addPlan(timeLeft, session: "my-app")
+        addPlan(timeLeft, session: "a-long-project-name")
+        let timeLeftSingle = store([("UserPromptSubmit", "my-app", nil, nil)], ago: 102, history: history)
+        timeLeftSingle.debugSetTitle("Fixa inloggningsbuggen", for: "my-app")
+        addPlan(timeLeftSingle, session: "my-app")
+
         let panel = PanelModel()
         panel.isVisible = true
         for (name, s) in [("approval", approval), ("yourturn", yourTurn), ("working", working), ("multi", multi), ("idle", idle),
-                        ("background", background), ("background-single", backgroundSingle)] {
+                        ("background", background), ("background-single", backgroundSingle),
+                        ("timeleft", timeLeft), ("timeleft-single", timeLeftSingle)] {
             write(PillView(store: s).padding(6).background(Color(white: 0.92)), to: dir.appendingPathComponent("pill-\(name).png"))
             let card = ActivityCardView(store: s, panel: panel, port: 47824, onOpen: { _ in }, onSnooze: {})
                 .padding(10).background(Color(white: 0.92)).environment(\.colorScheme, .dark)

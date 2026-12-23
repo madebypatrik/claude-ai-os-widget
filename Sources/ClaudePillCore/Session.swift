@@ -43,6 +43,18 @@ public struct Session: Identifiable, Equatable, Sendable {
     /// it needs the user again (see `StateMachine.dismiss`). Nil = shown.
     public var dismissedAt: Date?
 
+    /// When the current answer started. Nil when there is no answer in progress, or when its length
+    /// says nothing about Claude's pace (it waited for the user, or its start is unclear).
+    public var turnStartedAt: Date?
+    /// Claude's task list for the current answer. Nil until Claude has made one.
+    public var plan: PlanProgress?
+
+    /// The task list while Claude works, when it has enough steps to say something.
+    public var visiblePlan: PlanProgress? {
+        guard state.displayState == .working, let plan, plan.total >= 2 else { return nil }
+        return plan
+    }
+
     public init(
         id: String,
         cwd: String,

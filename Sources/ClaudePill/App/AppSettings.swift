@@ -15,6 +15,7 @@ final class AppSettings {
         static let autoExpand = "autoExpand"
         static let didOnboard = "didCompleteOnboarding"
         static let alwaysVisible = "alwaysVisible"
+        static let turnDurations = "turnDurations"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -25,6 +26,12 @@ final class AppSettings {
     var didCompleteOnboarding: Bool { didSet { defaults.set(didCompleteOnboarding, forKey: Key.didOnboard) } }
     /// Floating small widget under the pill all the time (off: info lives in the pill, card drops down when needed).
     var alwaysVisible: Bool { didSet { defaults.set(alwaysVisible, forKey: Key.alwaysVisible) } }
+
+    /// Lengths in seconds of the latest finished answers. No project, chat name or date is stored.
+    @ObservationIgnored var turnDurations: [TimeInterval] {
+        get { defaults.array(forKey: Key.turnDurations) as? [TimeInterval] ?? [] }
+        set { defaults.set(newValue, forKey: Key.turnDurations) }
+    }
 
     /// Backed by `SMAppService`, so it reflects what System Settings says.
     var launchAtLogin: Bool {

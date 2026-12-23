@@ -29,6 +29,9 @@ enum Theme {
     /// Short form for the narrow compact widget.
     static let backgroundJobShort = "jobb kör"
 
+    /// "steg 2/5"
+    static func planLabel(_ plan: PlanProgress) -> String { "steg \(plan.current)/\(plan.total)" }
+
     static func pillLabel(for state: AgentState) -> String {
         switch state.displayState {
         case .needsApproval: "Väntar"

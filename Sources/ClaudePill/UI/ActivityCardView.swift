@@ -93,6 +93,7 @@ struct ActivityCardView: View {
                     SessionRow(
                         session: session,
                         now: store.now,
+                        minutesLeft: store.minutesLeft(for: session),
                         onDismiss: { store.dismiss(session.id) },
                         action: { onOpen(session) }
                     )
@@ -131,7 +132,9 @@ struct ActivityCardView: View {
         }
         // The header shows the chat name; keep the project visible here.
         let project = session.title == nil ? Text("") : Text("\(session.projectName) · ")
-        return Text("\(project)\(detail) · \(Text(time).monospacedDigit())")
+        let step = session.visiblePlan.map { " · \(Theme.planLabel($0))" } ?? ""
+        let left = store.minutesLeft(for: session).map { " · oftast klar inom \($0) min" } ?? ""
+        return Text("\(project)\(detail)\(step) · \(Text(time).monospacedDigit())\(left)")
             .font(.system(size: 14))
             .foregroundStyle(Theme.bodyText)
             .lineLimit(2)
@@ -159,6 +162,8 @@ struct ActivityCardView: View {
 private struct SessionRow: View {
     let session: Session
     let now: Date
+    /// Upper bound for the time left. Nil = no useful estimate.
+    let minutesLeft: Int?
     let onDismiss: () -> Void
     let action: () -> Void
     @State private var hovering = false
@@ -206,15 +211,30 @@ private struct SessionRow: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Text(Theme.elapsed(since: session.stateSince, now: now))
-                    .font(.system(size: 12).monospacedDigit())
-                    .foregroundStyle(session.state.needsAttention ? Theme.color(for: session.state) : Theme.gray)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(Theme.elapsed(since: session.stateSince, now: now))
+                        .font(.system(size: 12).monospacedDigit())
+                        .foregroundStyle(session.state.needsAttention ? Theme.color(for: session.state) : Theme.gray)
+                    if let minutesLeft { timeLeft(minutesLeft) }
+                }
+                .fixedSize()
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private func timeLeft(_ minutes: Int) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: "clock").font(.system(size: 10))
+            Text("<\(minutes) min").font(.system(size: 12).monospacedDigit())
+        }
+        .foregroundStyle(Theme.secondaryText)
+        .help("Oftast klar inom \(minutes) min, räknat på dina tidigare svar")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Oftast klar inom \(minutes) minuter")
     }
 
     /// "project · status" when the chat has a name (the name is on the first line).
@@ -229,6 +249,7 @@ private struct SessionRow: View {
         case .idle: "Redo"
         default: "Arbetar"
         }
+        if let plan = session.visiblePlan { return "\(base) · \(Theme.planLabel(plan))" }
         return session.showsBackgroundJob ? "\(base) · \(Theme.backgroundJobLabel)" : base
     }
 }
