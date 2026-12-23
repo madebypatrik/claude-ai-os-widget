@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var server = EventServer(port: settings.validPort)
     private let notifier = Notifier()
     private let focusWatcher = FocusWatcher()
+    private let gestures = CameraGestureService()
     private var statusController: StatusItemController!
     private var panelController: ActivityPanelController!
     private var windows: [String: NSWindow] = [:]
@@ -69,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         focusWatcher.start()
 
+        gestures.onGesture = { [weak self] in self?.handleGesture($0) }
+        if settings.gesturesEnabled { startGestures() }
 
         if !settings.didCompleteOnboarding {
             settings.launchAtLogin = true // on by default (spec §8)
@@ -163,6 +166,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ClaudeLauncher.open(sessionId: session?.id)
     }
 
+    // MARK: - Gestures
+
+    private func handleGesture(_ gesture: ClaudePillCore.Gesture) {
+        switch gesture {
+        case .nextTab: GestureActions.switchTab(forward: true)
+        case .previousTab: GestureActions.switchTab(forward: false)
+        case .nextApp: GestureActions.switchApp(forward: true)
+        case .previousApp: GestureActions.switchApp(forward: false)
+        case .openWaitingSession:
+            if let session = store.attentionSessions.first { open(session) }
+        }
+    }
+
+    private func startGestures() {
+        // Tab switching sends key presses, which needs Accessibility; macOS asks once.
+        _ = GestureActions.hasAccessibility(prompt: true)
+        Task { @MainActor in
+            do {
+                try await gestures.start()
+            } catch {
+                settings.gesturesEnabled = false
+                alert("Kunde inte starta gester", gestureErrorText(error))
+            }
+        }
+    }
+
+    private func gestureErrorText(_ error: Error) -> String {
+        switch error as? CameraGestureService.StartError {
+        case .cameraDenied: "ClaudePill har inte tillgång till kameran. Slå på den i Systeminställningar → Integritet och säkerhet → Kamera."
+        case .noCamera: "Ingen kamera hittades."
+        default: "Kameran kunde inte startas."
+        }
+    }
+
+    @objc private func toggleGestures() {
+        settings.gesturesEnabled.toggle()
+        if settings.gesturesEnabled {
+            startGestures()
+        } else {
+            gestures.stop()
+        }
+    }
+
     // MARK: - Menu
 
     private func makeMenu() -> NSMenu {
@@ -172,6 +218,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(header)
         menu.addItem(.separator())
 
+        let gestureItem = item("Gester med kameran", #selector(toggleGestures))
+        gestureItem.state = settings.gesturesEnabled ? .on : .off
+        menu.addItem(gestureItem)
+        if settings.gesturesEnabled, !GestureActions.hasAccessibility(prompt: false) {
+            let hint = NSMenuItem(title: "Flikbyte kräver Hjälpmedel i Systeminställningar", action: nil, keyEquivalent: "")
+            hint.isEnabled = false
+            menu.addItem(hint)
+        }
+        menu.addItem(.separator())
         let grouping = item("Gruppera med Claude Sonnet", #selector(toggleGrouping))
         grouping.state = store.groups.isEnabled ? .on : .off
         menu.addItem(grouping)

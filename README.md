@@ -95,6 +95,17 @@ This builds the app, copies it to `/Applications`, turns on start at login and a
 - **Groups** (menu → Gruppera med Claude Sonnet, off by default): the card sorts sessions by project. Click a chip to show or hide a group; every chip keeps its count, and a dot means a hidden session waits for you. Right-click a row to move it
 - **×** on a session row closes only that session; it comes back when you send a new prompt or Claude needs you again
 
+### ✋ Hand gestures (optional)
+Right click the pill and turn on **Gester med kameran**. It is off by default, and the camera light stays on while it runs.
+
+| Gesture | What it does |
+|---|---|
+| Open hand, swipe right / left | Next / previous tab (sends ⌃Tab / ⌃⇧Tab to the app in front) |
+| Two fingers (V), swipe right / left | Next / previous open app |
+| Thumbs up, held for half a second | Opens the chat that waits for you |
+
+After a gesture the app waits one second before it reacts again. macOS asks for Camera access, and tab switching also needs Accessibility (System Settings → Privacy & Security → Accessibility). Being ad hoc signed, the app has to be allowed again after each rebuild.
+
 ### Try it without Claude Code
 ```bash
 scripts/send-test-event.sh flow       # the whole flow
@@ -138,6 +149,7 @@ scripts/build-app.sh --dmg                           # build/ClaudePill.app + .d
 - To spot background jobs, the app reads the argument lists of the `claude` process's direct child processes (your own processes only). It only checks for the shell-snapshot path and never keeps or shows the command.
 - To estimate the time left, the app stores the lengths in seconds of your latest 300 answers in its own preferences, without project, chat name or date. From Claude's task list it only keeps the state of each step, never the text.
 - The hook script never writes to stdout, so it cannot inject anything into Claude's context.
+- Hand gestures (off by default) use the built-in camera. Each frame is analysed in memory with Apple's Vision framework, about 15 times a second, and dropped at once: no image, video or hand data is stored or sent.
 
 ### Uninstall
 ```bash

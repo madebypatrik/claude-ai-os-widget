@@ -37,6 +37,7 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 - Transcripts are read only through `TranscriptTitle.allowedPath` (`.jsonl` under `~/.claude/projects`). Never keep or show anything from them but the title.
 - Time left (`TurnEstimator`) is an upper bound from earlier answer lengths, never a countdown. Store only the lengths, and from Claude's task list keep only step states (`PlanProgress`), never the text.
 - `GroupClassifier` is the only thing that sends chat data out: title and folder name, only with grouping on (off by default), with no tools, hooks or saved session.
+- Camera frames for hand gestures are analysed in memory only (`CameraGestureService`). Never write a frame, a video or hand points to disk or log, and keep gestures off by default.
 - Keep `ClaudePillCore` free of AppKit and SwiftUI so the state machine stays unit-testable. Time is always passed in.
 - Never commit personal data: no real home paths, client or project names, emails or tokens. Fixtures and previews use `/Users/dev/projects/my-app`.
 - Never commit `.build/`, `build/` or `.env*` files.
