@@ -164,6 +164,8 @@ final class ActivityPanelController {
             _ = store.sessions.count
             _ = store.aggregateState
             _ = model.isExpanded
+            _ = model.showsPaused
+            _ = store.pausedSessions.count
             _ = store.shownSessions.count
             _ = store.groups.isEnabled
             _ = store.now // re-check every second so the card moves when the other card opens/closes

@@ -122,12 +122,28 @@ struct StatusDot: View {
         .frame(width: size + 6, height: size + 6)
         .overlay {
             if backgroundJob {
-                Circle()
-                    .strokeBorder(Theme.gray, lineWidth: 1.5)
-                    .phaseAnimator([1.0, 0.25]) { content, opacity in
-                        content.opacity(opacity)
-                    } animation: { _ in .easeInOut(duration: 1.2) }
+                BackgroundJobRing()
             }
         }
+    }
+}
+
+/// Pulses like before and changes between green and yellow. The color switches while the ring is faint.
+private struct BackgroundJobRing: View {
+    private enum Phase: CaseIterable {
+        case green, greenFaint, yellowFaint, yellow
+
+        var color: Color { self == .green || self == .greenFaint ? Theme.green : Theme.yellow }
+        var opacity: Double { self == .green || self == .yellow ? 1 : 0.25 }
+    }
+
+    var body: some View {
+        Circle()
+            .strokeBorder(lineWidth: 1.5)
+            .phaseAnimator(Phase.allCases) { content, phase in
+                content.foregroundStyle(phase.color).opacity(phase.opacity)
+            } animation: { phase in
+                .easeInOut(duration: phase == .yellowFaint ? 0.2 : 1.2)
+            }
     }
 }

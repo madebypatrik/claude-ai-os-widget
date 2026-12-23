@@ -8,6 +8,8 @@ final class PanelModel {
     var isVisible = false
     /// false = small always-on widget, true = full Live Activity card.
     var isExpanded = false
+    /// The pause list is folded away until asked for.
+    var showsPaused = false
     /// Close button (×) on the card.
     @ObservationIgnored var onClose: (() -> Void)?
 }
@@ -29,6 +31,9 @@ struct ActivityCardView: View {
                 GroupFilterBar(groups: store.groups, sessions: sessions).padding(.bottom, 10)
             }
             content.padding(.bottom, 14)
+            if !store.pausedSessions.isEmpty {
+                pausedSection.padding(.bottom, 14)
+            }
             buttons
         }
         .padding(EdgeInsets(top: 14, leading: 18, bottom: 16, trailing: 18))
@@ -93,6 +98,14 @@ struct ActivityCardView: View {
             VStack(alignment: .leading, spacing: 4) {
                 title(for: sessions[0])
                 subtitle(for: sessions[0])
+                HStack(spacing: 6) {
+                    Button("Pausa") { store.pause(sessions[0].id) }
+                    Button("Stäng") { store.dismiss(sessions[0].id) }
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.secondaryText)
+                .padding(.top, 4)
             }
             .contextMenu { moveMenu(for: sessions[0]) }
         } else {
@@ -102,6 +115,7 @@ struct ActivityCardView: View {
                         session: session,
                         now: store.now,
                         minutesLeft: store.minutesLeft(for: session),
+                        onPause: { store.pause(session.id) },
                         onDismiss: { store.dismiss(session.id) },
                         action: { onOpen(session) }
                     )
@@ -168,6 +182,43 @@ struct ActivityCardView: View {
         return Text(tool.displayText)
     }
 
+    private var pausedSection: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Divider().overlay(Theme.buttonBackground)
+            Button { panel.showsPaused.toggle() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "pause.fill").font(.system(size: 9))
+                    Text("Pausade")
+                    Text("\(store.pausedSessions.count)")
+                        .monospacedDigit()
+                        .padding(.horizontal, 6)
+                        .background(Capsule().fill(Theme.buttonBackground))
+                    Spacer()
+                    Image(systemName: panel.showsPaused ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.secondaryText)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Pausade sessioner, \(store.pausedSessions.count)")
+            if panel.showsPaused {
+                ForEach(store.pausedSessions) { session in
+                    PausedRow(
+                        session: session,
+                        now: store.now,
+                        onResume: { store.resume(session.id) },
+                        onRemove: { store.remove(session.id) },
+                        action: { onOpen(session) }
+                    )
+                }
+            }
+        }
+    }
+
     private var buttons: some View {
         HStack(spacing: 8) {
             Button("Öppna Claude") { onOpen(store.attentionSessions.first ?? sessions.first) }
@@ -184,6 +235,7 @@ private struct SessionRow: View {
     let now: Date
     /// Upper bound for the time left. Nil = no useful estimate.
     let minutesLeft: Int?
+    let onPause: () -> Void
     let onDismiss: () -> Void
     let action: () -> Void
     @State private var hovering = false
@@ -192,6 +244,7 @@ private struct SessionRow: View {
     var body: some View {
         HStack(spacing: 0) {
             openButton
+            RowIconButton(symbol: "pause.fill", help: "Pausa: lägg i pauslistan", label: "Pausa \(session.displayName)", action: onPause)
             closeButton
         }
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(hovering ? 0.06 : 0)))
@@ -271,6 +324,72 @@ private struct SessionRow: View {
         }
         if let plan = session.visiblePlan { return "\(base) · \(Theme.planLabel(plan))" }
         return session.showsBackgroundJob ? "\(base) · \(Theme.backgroundJobLabel)" : base
+    }
+}
+
+private struct RowIconButton: View {
+    let symbol: String
+    let help: String
+    let label: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(hovering ? .white : Theme.secondaryText)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(Theme.buttonBackground.opacity(hovering ? 1 : 0)))
+                .padding(.trailing, 4)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(help)
+        .accessibilityLabel(label)
+    }
+}
+
+/// A row in the pause list: quieter than an active one.
+private struct PausedRow: View {
+    let session: Session
+    let now: Date
+    let onResume: () -> Void
+    let onRemove: () -> Void
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(session.displayName)
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.bodyText)
+                            .lineLimit(1)
+                        if session.title != nil {
+                            Text(session.projectName)
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.gray)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    Text(Theme.elapsed(since: session.pausedAt ?? now, now: now))
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(Theme.gray)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            RowIconButton(symbol: "play.fill", help: "Ta tillbaka till listan", label: "Ta tillbaka \(session.displayName)", action: onResume)
+            RowIconButton(symbol: "xmark", help: "Ta bort ur pauslistan", label: "Ta bort \(session.displayName)", action: onRemove)
+                .padding(.trailing, 2)
+        }
     }
 }
 

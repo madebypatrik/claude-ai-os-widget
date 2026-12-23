@@ -10,6 +10,7 @@ enum Theme {
     static let source = brand
     static let orange = Color(hex: 0xEF9F27)
     static let green = Color(hex: 0x1D9E75)
+    static let yellow = Color(hex: 0xF5D63D)
     static let gray = Color(hex: 0x8E8E8A)
     static let secondaryText = Color(hex: 0xB4B2A9)
     static let bodyText = Color(hex: 0xD3D1C7)
