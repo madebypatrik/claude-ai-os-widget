@@ -155,18 +155,12 @@ final class SessionStore {
         onTick?(now)
     }
 
-    /// Looks at each session's `claude` process for shells that outlive Claude's turn.
+    /// Looks at each session's `claude` process for shells that run in the background.
     private func refreshBackgroundJobs() {
         for (id, pid) in machine.sessionPids {
-            guard let state = machine.sessions[id]?.state else { continue }
-            guard state == .yourTurn || state == .idle else {
-                // While Claude works, its foreground commands look the same: don't guess.
-                machine.setBackgroundJob(false, for: id, now: now)
-                continue
-            }
             switch ProcessInspector.inspect(claudePid: pid) {
             case .gone: machine.clearPid(for: id)
-            case .running(let job): machine.setBackgroundJob(job, for: id, now: now)
+            case .running(let job): machine.applyJobProbe(job, for: id, now: now)
             }
         }
     }

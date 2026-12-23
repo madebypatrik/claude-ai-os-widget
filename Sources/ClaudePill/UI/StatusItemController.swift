@@ -47,6 +47,7 @@ final class StatusItemController: NSObject {
             _ = store.aggregateState
             _ = store.sessions.first?.displayName
             _ = store.sessions.count
+            _ = store.sessions.contains { $0.showsBackgroundJob }
             _ = store.now // elapsed time in the pill can change its width
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in

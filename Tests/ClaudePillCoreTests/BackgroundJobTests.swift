@@ -65,13 +65,54 @@ final class BackgroundJobTests: XCTestCase {
         XCTAssertEqual(machine.sessionPids.map(\.pid), [4321])
     }
 
-    func testFlagShowsOnlyWhenClaudeIsNotWorking() {
+    func testFlagStaysWhileClaudeWorks() {
         var machine = stoppedMachine()
         XCTAssertTrue(machine.setBackgroundJob(true, for: "s1", now: t0))
         XCTAssertFalse(machine.setBackgroundJob(true, for: "s1", now: t0))
         XCTAssertEqual(machine.sessions["s1"]?.showsBackgroundJob, true)
         machine.handle(HookEvent(eventName: "UserPromptSubmit", sessionId: "s1"), now: t0)
+        XCTAssertEqual(machine.sessions["s1"]?.showsBackgroundJob, true)
+    }
+
+    private func bash(_ name: String, background: Bool) -> HookEvent {
+        HookEvent(eventName: name, sessionId: "s1", toolName: "Bash",
+                  toolInput: .object(["command": .string("sleep 60"), "run_in_background": .bool(background)]),
+                  claudePid: 4321)
+    }
+
+    func testBackgroundBashShowsWhileClaudeWorks() {
+        var machine = StateMachine()
+        machine.handle(HookEvent(eventName: "UserPromptSubmit", sessionId: "s1"), now: t0)
+        machine.handle(bash("PreToolUse", background: true), now: t0)
         XCTAssertEqual(machine.sessions["s1"]?.showsBackgroundJob, false)
+        machine.handle(bash("PostToolUse", background: true), now: t0)
+        XCTAssertEqual(machine.sessions["s1"]?.showsBackgroundJob, true)
+    }
+
+    func testForegroundOrFailedBashDoesNotSetFlag() {
+        var machine = StateMachine()
+        machine.handle(bash("PreToolUse", background: false), now: t0)
+        machine.handle(bash("PostToolUse", background: false), now: t0)
+        machine.handle(bash("PreToolUse", background: true), now: t0)
+        machine.handle(bash("PostToolUseFailure", background: true), now: t0)
+        XCTAssertEqual(machine.sessions["s1"]?.hasBackgroundJob, false)
+    }
+
+    func testProbeDuringToolOnlyBelievesNoShell() {
+        var machine = StateMachine()
+        machine.handle(bash("PreToolUse", background: false), now: t0)
+        // The foreground command's own shell must not count as a job.
+        XCTAssertFalse(machine.applyJobProbe(true, for: "s1", now: t0))
+        XCTAssertEqual(machine.sessions["s1"]?.hasBackgroundJob, false)
+        machine.setBackgroundJob(true, for: "s1", now: t0)
+        XCTAssertTrue(machine.applyJobProbe(false, for: "s1", now: t0))
+        XCTAssertEqual(machine.sessions["s1"]?.hasBackgroundJob, false)
+    }
+
+    func testProbeBetweenToolsFindsJob() {
+        var machine = StateMachine()
+        machine.handle(HookEvent(eventName: "UserPromptSubmit", sessionId: "s1", claudePid: 4321), now: t0)
+        XCTAssertTrue(machine.applyJobProbe(true, for: "s1", now: t0))
     }
 
     func testRunningJobKeepsSessionAlive() {

@@ -155,7 +155,7 @@ struct ActivityCardView: View {
         let detail: Text
         if session.state == .needsApproval || session.state == .toolPending, let tool = session.pendingTool {
             detail = toolText(tool)
-        } else if session.showsBackgroundJob {
+        } else if session.showsBackgroundJob, session.state == .yourTurn || session.state == .idle {
             detail = Text(Theme.backgroundJobLabel)
         } else if session.state == .yourTurn {
             detail = Text("Väntat")
@@ -168,7 +168,10 @@ struct ActivityCardView: View {
         let project = session.title == nil ? Text("") : Text("\(session.projectName) · ")
         let step = session.visiblePlan.map { " · \(Theme.planLabel($0))" } ?? ""
         let left = store.minutesLeft(for: session).map { " · oftast klar inom \($0) min" } ?? ""
-        return Text("\(project)\(detail)\(step) · \(Text(time).monospacedDigit())\(left)")
+        // While Claude works on, the job is noted after what Claude does.
+        let working = session.state != .yourTurn && session.state != .idle
+        let job = session.showsBackgroundJob && working ? " · \(Theme.backgroundJobLabel)" : ""
+        return Text("\(project)\(detail)\(step)\(job) · \(Text(time).monospacedDigit())\(left)")
             .font(.system(size: 14))
             .foregroundStyle(Theme.bodyText)
             .lineLimit(2)
