@@ -50,7 +50,7 @@
 
 Next to the ring, a timer shows how long the most urgent session has been in its current state. Hover the pill for the state in words.
 
-**Background jobs.** When Claude's turn is over but a command it started with `run_in_background` is still running, the chat's dot gets a pulsing gray ring and the row says "Bakgrundsjobb kör". A chat with a running job is never auto-removed. Only shell commands are detected (Bash and Monitor); background subagents run inside Claude's own process and do not show.
+**Background jobs.** When Claude's turn is over but a command it started with `run_in_background` is still running, the chat's dot gets a pulsing green and yellow ring and the row says "Bakgrundsjobb kör". A chat with a running job is never auto-removed. Only shell commands are detected (Bash and Monitor); background subagents run inside Claude's own process and do not show.
 
 **Time left.** The clock on a working row (`<5 min`) is an upper bound, not a countdown: about 80 % of your earlier answers that ran this long were done within that time. It can go up while Claude works. It is hidden for the first 30 seconds, when fewer than 15 earlier answers ran longer than the current one (so a new install shows nothing at first), when the bound is above 15 minutes, and for the rest of an answer that waited for you. "steg 2/5" shows when Claude keeps a task list in the Claude app.
 
