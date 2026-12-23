@@ -34,7 +34,7 @@
 - 🫧 **Calm reminder** — the card shows for 10 seconds, then the pill keeps breathing softly until you answer
 - 🙈 **Stays out of the way** — no card while the Claude app is already in front, only the pill
 - ⏰ **Snooze** — "Påminn om 5 min" or × hides the card; it comes back if Claude is still waiting
-- 🔒 **Local only** — no AI, no cloud, nothing leaves your Mac
+- 🔒 **Local only** — nothing leaves your Mac unless you turn on grouping
 - 🚀 **Starts at login**
 
 ## 🚦 States
@@ -130,7 +130,7 @@ scripts/build-app.sh --dmg                           # build/ClaudePill.app + .d
 
 ## 🔒 Security and Privacy
 
-- No AI and no network beyond localhost. Nothing is sent from your Mac.
+- By default no AI and no network beyond localhost: nothing is sent from your Mac. The one exception is grouping, which is off until you turn it on (see below).
 - The server listens on `127.0.0.1` only. Requests with an `Origin` header (every browser request) are rejected with 403.
 - Any program on your Mac can post an event to the port. That only affects what the pill shows.
 - To open the right chat, the app looks up the chat's id in the Claude app's session files (`~/Library/Application Support/Claude/claude-code-sessions`). It only searches for the session id and never keeps their content.
