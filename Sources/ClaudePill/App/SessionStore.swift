@@ -16,17 +16,33 @@ final class SessionStore {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private let titleReader = TranscriptTitleReader()
     @ObservationIgnored private var ticks = 0
+    let groups: GroupStore
     /// Seconds between background-job checks.
     static let backgroundJobInterval = 5
 
     init(settings: AppSettings) {
         self.settings = settings
+        groups = GroupStore(defaults: settings.defaults)
         machine = StateMachine(config: settings.stateMachineConfig, turnDurations: settings.turnDurations)
     }
 
     var sessions: [Session] { machine.orderedSessions }
     var attentionSessions: [Session] { machine.attentionSessions }
     var aggregateState: AgentState { machine.aggregateState }
+
+    /// Sessions in the groups the card shows.
+    var shownSessions: [Session] { sessions.filter { groups.shows($0.id) } }
+
+    /// Menu toggle for grouping; sorts the chats that are already open.
+    func setGrouping(_ on: Bool) {
+        groups.isEnabled = on
+        for session in machine.sessions.values { classify(session.id) }
+    }
+
+    private func classify(_ sessionId: String) {
+        guard let session = machine.sessions[sessionId], let title = session.title else { return }
+        groups.classifyIfNeeded(sessionId: sessionId, title: title, project: session.projectName)
+    }
 
     func minutesLeft(for session: Session) -> Int? { machine.minutesLeft(for: session, now: now) }
 
@@ -58,6 +74,7 @@ final class SessionStore {
             let title = await reader.title(transcriptPath: path)
             guard let self, let title else { return }
             self.machine.setTitle(title, for: sessionId)
+            self.classify(sessionId)
         }
     }
 

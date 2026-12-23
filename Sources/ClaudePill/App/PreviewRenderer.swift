@@ -9,6 +9,7 @@ enum PreviewRenderer {
         let dir = URL(fileURLWithPath: outputDirectory, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let defaults = UserDefaults(suiteName: "claudepill.preview")!
+        defaults.removePersistentDomain(forName: "claudepill.preview")
         let settings = AppSettings(defaults: defaults)
 
         func store(
@@ -71,11 +72,18 @@ enum PreviewRenderer {
         timeLeftSingle.debugSetTitle("Fixa inloggningsbuggen", for: "my-app")
         addPlan(timeLeftSingle, session: "my-app")
 
+        // Groups with one hidden group that has a session waiting.
+        let groups = store([("UserPromptSubmit", "my-app", nil, nil), ("Stop", "web-app", nil, nil),
+                            ("UserPromptSubmit", "api-server", nil, nil), ("Stop", "notes", nil, nil),
+                            ("UserPromptSubmit", "shop", nil, nil), ("UserPromptSubmit", "blog", nil, nil)])
+        groups.groups.debugSetUp(["my-app": "Egna produkter", "web-app": "Hemsidan", "api-server": "Kunduppdrag",
+                                  "notes": "Vardag", "shop": "Kundjakt", "blog": "Hemsidan"], hidden: ["Vardag", "Kundjakt"])
+
         let panel = PanelModel()
         panel.isVisible = true
         for (name, s) in [("approval", approval), ("yourturn", yourTurn), ("working", working), ("multi", multi), ("idle", idle),
                         ("background", background), ("background-single", backgroundSingle),
-                        ("timeleft", timeLeft), ("timeleft-single", timeLeftSingle)] {
+                        ("timeleft", timeLeft), ("timeleft-single", timeLeftSingle), ("groups", groups)] {
             write(PillView(store: s).padding(6).background(Color(white: 0.92)), to: dir.appendingPathComponent("pill-\(name).png"))
             let card = ActivityCardView(store: s, panel: panel, port: 47824, onOpen: { _ in }, onSnooze: {})
                 .padding(10).background(Color(white: 0.92)).environment(\.colorScheme, .dark)

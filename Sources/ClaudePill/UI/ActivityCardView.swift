@@ -25,6 +25,9 @@ struct ActivityCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(.bottom, 8)
+            if store.groups.isEnabled, !sessions.isEmpty {
+                GroupFilterBar(groups: store.groups, sessions: sessions).padding(.bottom, 10)
+            }
             content.padding(.bottom, 14)
             buttons
         }
@@ -82,14 +85,19 @@ struct ActivityCardView: View {
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.bodyText)
             }
+        } else if store.shownSessions.isEmpty {
+            Text("Inget i valda grupper")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.bodyText)
         } else if sessions.count == 1 {
             VStack(alignment: .leading, spacing: 4) {
                 title(for: sessions[0])
                 subtitle(for: sessions[0])
             }
+            .contextMenu { moveMenu(for: sessions[0]) }
         } else {
             VStack(spacing: 2) {
-                ForEach(sessions) { session in
+                ForEach(store.shownSessions) { session in
                     SessionRow(
                         session: session,
                         now: store.now,
@@ -97,6 +105,18 @@ struct ActivityCardView: View {
                         onDismiss: { store.dismiss(session.id) },
                         action: { onOpen(session) }
                     )
+                    .contextMenu { moveMenu(for: session) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func moveMenu(for session: Session) -> some View {
+        if store.groups.isEnabled {
+            Menu("Flytta till grupp") {
+                ForEach(store.groups.names, id: \.self) { name in
+                    Button(name) { store.groups.move(session.id, to: name) }
                 }
             }
         }

@@ -18,7 +18,7 @@ final class AppSettings {
         static let turnDurations = "turnDurations"
     }
 
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
 
     var port: Int { didSet { defaults.set(port, forKey: Key.port) } }
     var soundEnabled: Bool { didSet { defaults.set(soundEnabled, forKey: Key.soundEnabled) } }

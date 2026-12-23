@@ -92,6 +92,7 @@ This builds the app, copies it to `/Applications`, turns on start at login and a
 - **Öppna Claude** opens the chat that waits for you (or the Claude app) and closes the card
 - **Click a session** (or its notification) to open that exact chat in the Claude app. Sessions started in a terminal just bring Claude forward
 - **Påminn om 5 min** hides the card for 5 minutes, **×** for 2 minutes
+- **Groups** (menu → Gruppera med Claude Sonnet, off by default): the card sorts sessions by project. Click a chip to show or hide a group; every chip keeps its count, and a dot means a hidden session waits for you. Right-click a row to move it
 - **×** on a session row closes only that session; it comes back when you send a new prompt or Claude needs you again
 
 ### Try it without Claude Code
@@ -144,6 +145,8 @@ scripts/build-app.sh --dmg                           # build/ClaudePill.app + .d
 /Applications/ClaudePill.app/Contents/MacOS/ClaudePill --unregister-login-item
 rm -rf /Applications/ClaudePill.app
 ```
+
+**Groups and Claude.** When grouping is on, ClaudePill runs your `claude` CLI once per new chat with Claude Sonnet, sending the chat name and the project folder name. This uses a little of your Claude usage. The call has no tools, hooks or saved transcript. With grouping off, nothing is sent. Your own groups can go in `~/.claudepill/groups.json`: `[{"name": "…", "description": "…"}]`.
 
 ## 🧩 Claude Code Skills
 
