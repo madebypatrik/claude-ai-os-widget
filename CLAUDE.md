@@ -33,6 +33,7 @@ ClaudePill is a macOS menu bar app (Swift 6, SwiftPM, macOS 14+) that shows whic
 - Background jobs are found only through `ProcessInspector`: direct children of a verified `claude` pid, checked for the shell-snapshot path. Never keep or show their commands.
 - The event server must stay bound to `127.0.0.1` and keep rejecting requests that carry an `Origin` header.
 - Transcripts are read only through `TranscriptTitle.allowedPath` (`.jsonl` under `~/.claude/projects`). Never keep or show anything from them but the title.
+- Camera frames for hand gestures are analysed in memory only (`CameraGestureService`). Never write a frame, a video or hand points to disk or log, and keep gestures off by default.
 - Keep `ClaudePillCore` free of AppKit and SwiftUI so the state machine stays unit-testable. Time is always passed in.
 - Never commit personal data: no real home paths, client or project names, emails or tokens. Fixtures and previews use `/Users/dev/projects/my-app`.
 - Never commit `.build/`, `build/` or `.env*` files.
