@@ -110,7 +110,9 @@ public enum DevServerScan {
     }
 
     static func isClaude(_ args: String) -> Bool {
-        if args.contains("/Claude.app/Contents/MacOS/Claude") { return true }
+        // Match on the bundle path: it can contain spaces ("Application Support"), and missing it
+        // would list a chat's own process as a server with a stop button.
+        if args.lowercased().contains("/claude.app/contents/macos/claude") { return true }
         let program = args.split(separator: " ").first.map { String($0) } ?? ""
         return (program as NSString).lastPathComponent == "claude"
     }

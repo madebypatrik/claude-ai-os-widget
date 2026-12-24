@@ -19,6 +19,9 @@ public struct Session: Identifiable, Equatable, Sendable, Codable {
     public var projectName: String
     /// The chat's title from its transcript (e.g. "Fix login bug"). Nil until known.
     public var title: String?
+    /// The desktop app's id for this chat, and for the chat that started it as a side chat.
+    public var desktopId: String?
+    public var parentDesktopId: String?
     public var state: AgentState
     public var pendingTool: ToolSummary?
     /// When the current (displayed) state started. Kept from PreToolUse when escalating to
@@ -29,6 +32,23 @@ public struct Session: Identifiable, Equatable, Sendable, Codable {
     public var approvalDeadline: Date?
     /// Number of PreToolUse events without a matching PostToolUse (parallel tool calls).
     public var pendingToolCount: Int
+    /// Optional so session lists saved by older versions still load.
+    private var backgroundJob: Bool?
+    /// When the user put the session aside. A paused session is listed separately, stays silent
+    /// and never expires, until the user resumes it or sends it a new prompt.
+    public var pausedAt: Date?
+
+    /// True while a background shell started by the session's Bash tool is still running.
+    public var hasBackgroundJob: Bool {
+        get { backgroundJob ?? false }
+        set { backgroundJob = newValue ? true : nil }
+    }
+
+    /// The one state to show. A chat whose turn is over but still has a job running is not done yet,
+    /// so it shows as working. A request for approval always shows.
+    public var shownState: AgentState {
+        hasBackgroundJob && (state == .yourTurn || state == .idle) ? .working : state.displayState
+    }
 
     public init(
         id: String,

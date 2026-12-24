@@ -35,7 +35,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onOpen: { [weak self] session in self?.open(session) },
             onSnooze: { [weak self] in self?.snooze(minutes: 5) }
         )
-        panelController.model.onClose = { [weak self] in self?.snooze(minutes: 2) }
         // Check button: done with this chat. It leaves the list and comes back only if it acts again.
         panelController.model.onDone = { [weak self] session in self?.store.markDone(session.id) }
         panelController.anchorRect = { [weak self] in self?.statusController.buttonScreenRect }

@@ -29,21 +29,24 @@ enum SessionPersistence {
 /// process to `~/.claude/sessions/<pid>.json` with the session id it is running.
 enum ClaudeProcesses {
     /// Session ids of running processes, or nil when Claude Code keeps no process files here.
-    static func liveSessionIds() -> Set<String>? {
+    static func liveSessionIds() -> Set<String>? { livePids().map { Set($0.keys) } }
+
+    /// Session id → pid of its running process.
+    static func livePids() -> [String: Int32]? {
         let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/sessions")
         guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
             return nil
         }
-        var ids = Set<String>()
+        var pids: [String: Int32] = [:]
         for file in files where file.pathExtension == "json" {
             guard let pid = Int32(file.deletingPathExtension().lastPathComponent), isRunning(pid),
                   let data = try? Data(contentsOf: file),
                   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let id = object["sessionId"] as? String
             else { continue }
-            ids.insert(id)
+            pids[id] = pid
         }
-        return ids
+        return pids
     }
 
     private static func isRunning(_ pid: Int32) -> Bool {

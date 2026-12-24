@@ -65,4 +65,19 @@ final class DevServerScanTests: XCTestCase {
         XCTAssertEqual(servers[1].processChain, [112, 111, 110])
         XCTAssertEqual(servers[0].processChain, [141, 140])
     }
+
+    func testClaudesOwnProcessIsNotAServer() {
+        let ps = """
+        10     1 /Applications/Claude.app/Contents/MacOS/Claude
+        11    10 /Applications/Claude.app/Contents/Helpers/disclaimer -- claude
+        12    11 /Users/dev/Library/Application Support/Claude/claude-code/claude.app/Contents/MacOS/claude --args-from-env
+        """
+        let servers = DevServerScan.servers(
+            listeners: [(pid: 12, port: 51993)],
+            processes: DevServerScan.processes(fromPS: ps),
+            folders: [12: "/Users/dev/projects"],
+            home: home
+        )
+        XCTAssertEqual(servers, [])
+    }
 }

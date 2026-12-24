@@ -10,6 +10,7 @@ enum DesktopSessions {
         let desktopId: String
         var modified: Date?
         var title: String?
+        var parentDesktopId: String?
     }
 
     private static let home = FileManager.default.homeDirectoryForCurrentUser
@@ -24,19 +25,31 @@ enum DesktopSessions {
         record(for: cliId)?.desktopId
     }
 
-    /// The chat title the desktop app shows. Re-read only when the record file changed.
+    /// The chat title the desktop app shows.
     static func title(forCLISession cliId: String) -> String? {
+        currentRecord(for: cliId)?.title
+    }
+
+    /// The `local_…` id of the chat that started this one as a side chat.
+    static func parentDesktopId(forCLISession cliId: String) -> String? {
+        currentRecord(for: cliId)?.parentDesktopId
+    }
+
+    /// The record with its contents. Re-read only when the file changed.
+    private static func currentRecord(for cliId: String) -> Record? {
         guard var record = record(for: cliId) else { return nil }
         let modified = (try? record.url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         if modified != record.modified || record.modified == nil {
             if let object = json(at: record.url) {
                 let title = (object["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
                 record.title = title?.isEmpty == false ? title : nil
+                let detached = object["lineageDetached"] as? Bool ?? false
+                record.parentDesktopId = detached ? nil : (object["spawnedFrom"] as? [String: Any])?["sessionId"] as? String
             }
             record.modified = modified
             records[cliId] = record
         }
-        return record.title
+        return record
     }
 
     // MARK: - Lookup

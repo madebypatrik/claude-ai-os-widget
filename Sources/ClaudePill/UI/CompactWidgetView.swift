@@ -27,6 +27,8 @@ struct WidgetContainer: View {
         .animation(.spring(duration: 0.2), value: panel.isVisible)
         .animation(.spring(duration: 0.2), value: panel.isExpanded)
         .environment(\.colorScheme, .dark)
+        // The window is taller than the card (see ActivityPanelController.relayout).
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -55,12 +57,13 @@ struct CompactWidgetView: View {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
             } else {
-                ForEach(store.sessions) { session in
+                ForEach(store.sessionGroups.flatMap { [$0.parent] + $0.children }) { session in
                     HStack(spacing: 0) {
                         CompactRow(session: session, now: store.now) { onOpen(session) }
                         DoneButton(action: { onDone(session) }, size: 12)
                     }
                         .contextMenu {
+                            Button("Pausa") { store.pause(session.id) }
                             Button("Markera som klar") { onDone(session) }
                             Button("Öppna Claude") { onOpen(session) }
                             Button("Påminn om 5 min", action: onSnooze)
@@ -88,11 +91,11 @@ private struct CompactRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                StatusDot(state: session.state, size: 7, animated: false)
+                StatusDot(state: session.shownState, size: 7)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(session.state.needsAttention ? Theme.color(for: session.state) : .white)
+                        .foregroundStyle(session.shownState.needsAttention ? Theme.color(for: session.state) : .white)
                         .lineLimit(1)
                     Text(detail)
                         .font(.system(size: 11))
@@ -116,7 +119,7 @@ private struct CompactRow: View {
     }
 
     private var title: String {
-        switch session.state.displayState {
+        switch session.shownState {
         case .needsApproval where session.pendingTool?.asksUser == true: "Claude har en fråga"
         case .needsApproval: "Väntar på godkännande"
         case .yourTurn: "Din tur"

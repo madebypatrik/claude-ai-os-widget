@@ -57,13 +57,22 @@ public struct StateMachine: Sendable {
 
     /// Most urgent displayed state across sessions (`needsApproval` > `yourTurn` > `working` > `idle`).
     public var aggregateState: AgentState {
-        sessions.values.map(\.state.displayState).max() ?? .idle
+        activeSessions.map(\.state.displayState).max() ?? .idle
+    }
+
+    /// Sessions the user has not paused.
+    private var activeSessions: [Session] { sessions.values.filter { $0.pausedAt == nil } }
+
+    /// Sessions the user put aside, in the order they were paused.
+    public var pausedSessions: [Session] {
+        sessions.values.filter { $0.pausedAt != nil }
+            .sorted { ($0.pausedAt!, $0.id) < ($1.pausedAt!, $1.id) }
     }
 
     /// Sessions sorted by urgency. Waiting sessions: longest wait first. Others keep a fixed
     /// order, since their `stateSince` resets on every tool call and would make rows swap places.
     public var orderedSessions: [Session] {
-        sessions.values.sorted {
+        activeSessions.sorted {
             if $0.state.displayState != $1.state.displayState {
                 return $0.state.displayState > $1.state.displayState
             }
@@ -71,6 +80,9 @@ public struct StateMachine: Sendable {
             return $0.id < $1.id
         }
     }
+
+    /// `orderedSessions` with side chats placed under the chat that started them.
+    public var sessionGroups: [SessionGroup] { SessionGroup.groups(from: orderedSessions) }
 
     public var attentionSessions: [Session] { orderedSessions.filter { $0.state.needsAttention } }
 
@@ -85,6 +97,11 @@ public struct StateMachine: Sendable {
         }
         if kind == .sessionEnd {
             dismissed.remove(event.sessionId)
+            if sessions[event.sessionId]?.pausedAt != nil {
+                // Kept after its process ends: the user comes back to it later.
+                settlePaused(event.sessionId)
+                return []
+            }
             return remove(sessionId: event.sessionId).map { [$0] } ?? []
         }
         if dismissed.contains(event.sessionId) {
@@ -99,6 +116,10 @@ public struct StateMachine: Sendable {
             session.projectName = Session.projectName(for: cwd)
         }
         if let title = event.title, !title.isEmpty { session.title = title }
+        if let desktopId = event.desktopId {
+            session.desktopId = desktopId
+            session.parentDesktopId = event.parentDesktopId
+        }
         session.lastEventAt = now
         let previous = session.state
 
@@ -138,6 +159,10 @@ public struct StateMachine: Sendable {
 
         case .postToolUse:
             session.pendingToolCount = max(0, session.pendingToolCount - 1)
+            // Show the job at once; the next look at the process confirms or clears it.
+            if event.startsBackgroundJob, event.eventName.lowercased() == "posttooluse" {
+                session.hasBackgroundJob = true
+            }
             switch session.state {
             case .toolPending, .needsApproval:
                 if session.pendingToolCount == 0 {
@@ -178,8 +203,9 @@ public struct StateMachine: Sendable {
             break
         }
 
+        if kind == .userPromptSubmit { session.pausedAt = nil }
         sessions[session.id] = session
-        guard previous != session.state else { return [] }
+        guard previous != session.state, session.pausedAt == nil else { return [] }
         return [StateTransition(sessionId: session.id, from: previous, to: session.state, session: session)]
     }
 
@@ -188,11 +214,13 @@ public struct StateMachine: Sendable {
     public mutating func tick(now: Date = Date()) -> [StateTransition] {
         var transitions: [StateTransition] = []
         for id in sessions.keys.sorted() {
-            guard var session = sessions[id] else { continue }
+            guard var session = sessions[id], session.pausedAt == nil else { continue }
             let idleFor = now.timeIntervalSince(session.lastEventAt)
 
             let expired: Bool
-            if session.state.needsAttention {
+            if session.hasBackgroundJob {
+                expired = false // a job is still running for this chat
+            } else if session.state.needsAttention {
                 // Waiting for the user: keep it until they act (or the optional timeout).
                 expired = session.state == .yourTurn && config.yourTurnTimeout.map { idleFor >= $0 } == true
             } else if session.state == .idle {
@@ -220,7 +248,7 @@ public struct StateMachine: Sendable {
     @discardableResult
     public mutating func dockBadgeAppeared(now: Date = Date()) -> [StateTransition] {
         let candidate = sessions.values
-            .filter { $0.state == .working || $0.state == .toolPending }
+            .filter { $0.pausedAt == nil && ($0.state == .working || $0.state == .toolPending) }
             .max { $0.lastEventAt < $1.lastEventAt }
         guard var session = candidate else { return [] }
         let previous = session.state
@@ -230,6 +258,50 @@ public struct StateMachine: Sendable {
         sessions[session.id] = session
         return [StateTransition(sessionId: session.id, from: previous, to: .needsApproval, session: session)]
     }
+
+    // MARK: - Pausing
+
+    /// Puts a session aside. Returns a transition without a session, like `remove`,
+    /// so notifications and reminders are cleared.
+    @discardableResult
+    public mutating func pause(sessionId: String, now: Date = Date()) -> StateTransition? {
+        guard let session = sessions[sessionId], session.pausedAt == nil else { return nil }
+        sessions[sessionId]?.pausedAt = now
+        return StateTransition(sessionId: sessionId, from: session.state, to: .idle, session: nil)
+    }
+
+    /// Brings a paused session back to the list.
+    public mutating func resume(sessionId: String, now: Date = Date()) {
+        guard sessions[sessionId]?.pausedAt != nil else { return }
+        sessions[sessionId]?.pausedAt = nil
+        sessions[sessionId]?.lastEventAt = now // the expiry timers start over
+    }
+
+    /// A paused chat whose process ended no longer works or waits for anything.
+    private mutating func settlePaused(_ id: String) {
+        guard var session = sessions[id] else { return }
+        session.state = .idle
+        session.hasBackgroundJob = false
+        Self.clearTool(&session)
+        sessions[id] = session
+    }
+
+    // MARK: - Background jobs
+
+    /// Takes the result of looking at the chat's process. While a tool runs, its own shell looks
+    /// like a job, so then only "no shell at all" is believed. Returns true if the flag changed.
+    @discardableResult
+    public mutating func applyJobProbe(_ running: Bool, for sessionId: String, now: Date = Date()) -> Bool {
+        guard var session = sessions[sessionId], session.hasBackgroundJob != running else { return false }
+        if running, session.state == .toolPending || session.state == .needsApproval { return false }
+        session.hasBackgroundJob = running
+        // The job just ended: the chat counts as quiet from now on, not from the last hook event.
+        if !running { session.lastEventAt = now }
+        sessions[sessionId] = session
+        return true
+    }
+
+    // MARK: - Saving
 
     /// What survives an app restart: the sessions and the ones marked as done.
     public struct Snapshot: Codable, Equatable, Sendable {
@@ -249,7 +321,14 @@ public struct StateMachine: Sendable {
     /// Restores a saved snapshot, keeping only the sessions `isAlive` accepts (e.g. whose
     /// Claude Code process still runs). Done marks follow their sessions.
     public mutating func restore(_ snapshot: Snapshot, isAlive: (String) -> Bool) {
-        for session in snapshot.sessions where isAlive(session.id) { sessions[session.id] = session }
+        for session in snapshot.sessions {
+            if isAlive(session.id) {
+                sessions[session.id] = session
+            } else if session.pausedAt != nil { // paused chats outlive their process
+                sessions[session.id] = session
+                settlePaused(session.id)
+            }
+        }
         dismissed = Set(snapshot.dismissed.filter(isAlive))
     }
 

@@ -120,9 +120,12 @@ final class ActivityPanelController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: work)
     }
 
+    /// The window reaches from the pill to the bottom of the screen and keeps that height while the
+    /// card grows and shrinks inside it. Resizing it with the card made macOS show the old picture
+    /// squeezed into the new frame for a moment. The empty part is transparent and lets clicks through.
     private func relayout() {
         hostingView.layoutSubtreeIfNeeded()
-        let size = hostingView.fittingSize
+        var size = hostingView.fittingSize
         guard let anchor = anchorRect() else { return }
         let screen = NSScreen.screens.first { $0.frame.intersects(anchor) } ?? NSScreen.main
         let visible = screen?.visibleFrame ?? .zero
@@ -130,15 +133,19 @@ final class ActivityPanelController {
         if visible.width > 0 {
             x = min(max(x, visible.minX + 4), visible.maxX - size.width - 4)
         }
-        var y = anchor.minY - 4 - size.height
-        // Don't cover the AgentPill card: stack below it when they would overlap.
+        var top = anchor.minY - 4
         if let otherFrame = Self.visiblePanelFrame(owner: "AgentPill") {
-            let mine = NSRect(x: x, y: y, width: size.width, height: size.height).insetBy(dx: 16, dy: 0)
+            // Don't cover the AgentPill card: stack below it when they would overlap. AgentPill reads
+            // this window's frame for the same purpose, so here the window has to fit the card.
+            let mine = NSRect(x: x, y: top - size.height, width: size.width, height: size.height).insetBy(dx: 16, dy: 0)
             if mine.intersects(otherFrame.insetBy(dx: 16, dy: 0)) {
-                y = otherFrame.minY + 14 - size.height // overlap only the transparent shadow margins
+                top = otherFrame.minY + 14 // overlap only the transparent shadow margins
             }
+        } else {
+            size.height = max(size.height, top - visible.minY)
         }
-        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        let frame = NSRect(x: x, y: top - size.height, width: size.width, height: size.height)
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 
     /// Screen frame (Cocoa coordinates) of another app's floating card, if one is on screen.
@@ -164,6 +171,10 @@ final class ActivityPanelController {
             _ = store.sessions.count
             _ = store.aggregateState
             _ = model.isExpanded
+            _ = model.foldedGroups
+            _ = model.showsPaused
+            _ = store.pausedSessions.count
+            _ = model.servers.servers
             _ = store.now // re-check every second so the card moves when the other card opens/closes
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in

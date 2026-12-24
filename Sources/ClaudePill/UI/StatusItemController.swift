@@ -72,6 +72,7 @@ final class StatusItemController: NSObject {
             _ = store.sessions.count
             _ = store.now // elapsed time in the pill can change its width
             _ = store.attentionSessions.map { "\($0.id)\($0.state)" }
+            _ = store.sessions.contains(where: \.hasBackgroundJob)
             _ = pillModel.announcement
             _ = pillModel.style
         } onChange: { [weak self] in
@@ -85,10 +86,13 @@ final class StatusItemController: NSObject {
         }
     }
 
+    /// Chats that show as waiting; one with a job still running does not.
+    private var waitingSessions: [Session] { store.attentionSessions.filter(\.shownState.needsAttention) }
+
     /// While any chat waits for you, the pill keeps sliding between the chat name and
     /// "Väntar på ditt svar" (or "2 väntar på ditt svar") until you act on it.
     private func announceNewWaiters() {
-        let waiting = store.attentionSessions
+        let waiting = waitingSessions
         let current = Dictionary(uniqueKeysWithValues: waiting.map { ($0.id, $0.state) })
         let changed = current != lastAttention
         lastAttention = current
@@ -108,7 +112,7 @@ final class StatusItemController: NSObject {
         announcementTask?.cancel()
         announcementTask = Task { @MainActor [weak self] in
             while !Task.isCancelled, let self {
-                let message = Self.waitingMessage(for: self.store.attentionSessions)
+                let message = Self.waitingMessage(for: self.waitingSessions)
                 withAnimation(.spring(duration: 0.4)) { self.pillModel.announcement = message }
                 try? await Task.sleep(for: Self.announcementDuration)
                 guard !Task.isCancelled else { return }

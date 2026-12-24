@@ -71,8 +71,17 @@ public struct HookEvent: Decodable, Sendable, Equatable {
     public var transcriptPath: String?
     /// Chat title, filled in by the app from the transcript before the event reaches the state machine.
     public var title: String?
+    /// The desktop app's id for this chat and for the chat that started it, filled in by the app.
+    public var desktopId: String? = nil
+    public var parentDesktopId: String? = nil
 
     public var kind: Kind { Kind(name: eventName) }
+
+    /// True for a Bash call with `run_in_background`: its shell goes on after the tool has returned.
+    public var startsBackgroundJob: Bool {
+        guard toolName == "Bash", case .object(let input)? = toolInput else { return false }
+        return input["run_in_background"] == .bool(true)
+    }
 
     public init(
         eventName: String,
